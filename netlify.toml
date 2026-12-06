@@ -4,3 +4,14 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# Úvodní stránka (prezentace) je na /, aplikace na /app/
+[[redirects]]
+  from = "/o-aplikaci"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/o-aplikaci/*"
+  to = "/"
+  status = 301
