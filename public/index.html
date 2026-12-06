@@ -740,6 +740,9 @@ li.sel{background:#0b6bcb22}
 .cn .boost:active{background:color-mix(in srgb,var(--acc) 18%,transparent)}.cn .boost .bz{font-weight:800;color:var(--acc)}.cn .boost .bm{flex-basis:100%;color:var(--mute)}
 .cn .boost.wait,.cn .boost.no{background:none;border:0;padding:0;color:var(--mute);cursor:default}
 .conns li.cn.bsel .boost[data-b]{outline:2px solid var(--acc)}
+.cn .boost .bmap{margin-left:auto;font:700 12px/1 Manrope,Barlow,sans-serif;padding:6px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);background:#fff;color:var(--acc);cursor:pointer}.cn .boost .bmap.on{background:var(--acc);color:#fff}
+.bzl{pointer-events:none}.bzl span{position:absolute;left:0;top:0;transform:translate(-50%,11px);white-space:nowrap;font:600 11px/1.25 Manrope,Barlow,sans-serif;text-align:center;padding:4px 8px;border-radius:9px;box-shadow:0 2px 8px rgba(15,23,32,.28)}
+.bzl .bz1{background:#e8590c;color:#fff}.bzl .bz2{background:#14202b;color:#fff}.bzl b{font-size:12.5px}
 .cn .t{grid-row:1/3;align-self:center}
 .cn .top{display:flex;gap:8px;align-items:center;font-size:15px}
 .cn .sub2{font-size:13px;color:var(--mute)}
@@ -1031,6 +1034,7 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
     <p class="hint">Spoje po celé ČR (vlaky, autobusy, MHD, i s přestupy) a polohy vozidel poskytuje otevřený plánovač <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> z dat CIS JŘ, PID a dalších – <a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>. Polohy jsou dopočtené podle jízdního řádu a hlášeného zpoždění, nejde o GPS. Zpoždění hlásí jen někteří dopravci.</p>
     <label class="chk"><input type="checkbox" id="demoChk"> Ukázkový režim (smyšlená data)</label>
   </div>
+  <a href="o-aplikaci/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa ↗</a>
   <button id="simBtn" style="width:100%;margin-bottom:8px">Vyzkoušet nanečisto (simulace)</button>
   <button id="setBack" class="pri" style="width:100%">Hotovo</button>
 </main>
@@ -1191,7 +1195,7 @@ $('setOpen').addEventListener('click',()=>view('settings'));
 $('setBack').addEventListener('click',()=>view('home'));
 
 /* ================= režimy ================= */
-function setMode(m){S.mode=m;store.set('mode',m);
+function setMode(m){S.mode=m;store.set('mode',m);clearBoostMap();
   [['mSpoj','spoj'],['mConn','spojeni'],['mTren','trenink']].forEach(([id,v])=>$(id).classList.toggle('on',m===v));
   $('destBox').classList.toggle('hidden',m==='spojeni');$('destHead').classList.toggle('hidden',m==='spojeni');$('connBox').classList.toggle('hidden',m!=='spojeni');
   $('dep').classList.add('hidden');$('act').classList.toggle('hidden',m!=='trenink');$('dur').classList.toggle('hidden',m!=='trenink');$('quickT').classList.toggle('hidden',m!=='trenink');
@@ -1261,7 +1265,7 @@ async function demoMap(map,labels){
   map.getContainer().style.background='#f2efe9';
   map.attributionControl.addAttribution('Mapová data © přispěvatelé OpenStreetMap (ODbL)');
   await demoMapData();
-  if(MAPD){const b=MAPD.bbox;map.setMaxBounds([[b[0]-.01,b[1]-.02],[b[2]+.01,b[3]+.02]]);
+  if(MAPD){const b=MAPD.bbox;map.setMaxBounds([[b[0]-.04,b[1]-.03],[b[2]+.02,b[3]+.03]]);
     if(!map.getPane('base')){map.createPane('base').style.zIndex=250}const rnd=L.canvas({padding:.3,pane:'base'});
     for(const k of MORD){const st=MSTY[k],arr=(MAPD.l[k]||[]).map(x=>polyDec(x));if(!arr.length)continue;
       if(st.f)L.polygon(arr.map(r=>[r]),{renderer:rnd,stroke:!!st.c,color:st.c,weight:st.w||0,fillColor:st.f,fillOpacity:1,interactive:false}).addTo(map);
@@ -1278,7 +1282,7 @@ else demoMap(smap,true);
 const sheet=$('sheet');
 function sheetPx(){return sheet.getBoundingClientRect().height}
 function setSheet(st){sheet.dataset.s=st;sheet.style.removeProperty('--sh-h');store.set('sheet',st)}
-function fitHome(b,mz){smap.fitBounds(b,{paddingTopLeft:[50,80],paddingBottomRight:[70,Math.min(sheetPx(),$('home').clientHeight*.7)+20],maxZoom:mz||17})}
+function fitHome(b,mz,noAnim){smap.fitBounds(b,{paddingTopLeft:[50,80],paddingBottomRight:[70,Math.min(sheetPx(),$('home').clientHeight*.7)+20],maxZoom:mz||17,animate:!noAnim})}
 (()=>{let y0=0,h0=0,moved=false,on=false;const H=()=>$('home').clientHeight;
   const down=e=>{if(e.target.closest('input,button:not(.grab),select,a'))return;on=true;moved=false;y0=e.clientY;h0=sheetPx();sheet.classList.add('drag');try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}};
   const move=e=>{if(!on)return;const dy=e.clientY-y0;if(Math.abs(dy)>6)moved=true;if(!moved)return;sheet.dataset.s='mid';sheet.style.setProperty('--sh-h',Math.max(120,Math.min(H()-70,h0-dy))+'px')};
@@ -1407,7 +1411,7 @@ function demoPlan(from,to){
 function demoLeg(tripId){ // trasa ukázkového vlaku po kolejích z mapových dat
   const [ln,m0,t0m]=tripId.split('_');const L_=D_LINES.find(x=>x[0]===ln&&String(x[2])===m0);if(!L_)return null;const t0=+t0m*60000,delay=L_[5][((Math.floor(t0/3600000)%5)+5)%5]*60000;
   const st=L_[3].map(([n,off,pid])=>{const P=dStop(pid);return{p:[P.lat,P.lon],a:t0+off*60000+delay,d:t0+off*60000+delay,name:n,id:pid}});
-  let g=[];for(let i=1;i<st.length;i++){const seg=graphRoute(st[i-1].p,st[i].p,'r')||[st[i-1].p,st[i].p];g=g.concat(i>1?seg.slice(1):seg)}
+  let g=[];for(let i=1;i<st.length;i++){const seg=graphRoute(st[i-1].p,st[i].p,L_[1]===2?'r':'MTRs')||[st[i-1].p,st[i].p];g=g.concat(i>1?seg.slice(1):seg)}
   return mkLeg(st,g)}
 
 /* --- rozhraní --- */
@@ -1625,7 +1629,7 @@ async function findConns(more){
   if(!more){
     if(!toTxt){setConnMsg('Zadejte, kam chcete jet.');$('cTo').focus();return}
     if(!fromTxt&&!S.here){setConnMsg('Neznám vaši polohu – zadejte, odkud jedete.');return}
-    setConnMsg('Hledám spoje…');S.pick=null;goLabel()}
+    setConnMsg('Hledám spoje…');S.pick=null;clearBoostMap();goLabel()}
   try{
     let from=S.conn&&more?S.conn.from:null,to=S.conn&&more?S.conn.to:null;
     if(!more){
@@ -1678,8 +1682,41 @@ async function connBoosts(){
         // nejpohodlnější: nejnižší nutné tempo, pak méně přestupů, pak pozdější odjezd (víc času)
         sc.sort((a,b)=>a.k.c-b.k.c||a.b.transfers-b.b.transfers||b.b.dep-a.b.dep);best=sc[0]?sc[0].b:false}
       catch(e){best=false}
-      c0.boost[key]=best;if(S.conn===c0)renderConns()}}
+      c0.boost[key]=best;if(S.conn===c0){renderConns();if(best&&!boostGrp&&!S.pick&&S.mode==='spojeni')showBoostMap(x,best,true)}}}
   finally{c0.boosting=false}}
+/* mapa urychlené cesty: pěšky → MHD → přestup → spoj */
+let boostGrp=null,boostShown='',rBoost=null;
+function cutLeg(leg,a,b,maxLen){const g=leg&&leg.g;if(!g||g.coords.length<2)return null;
+  const near=(p,from)=>{let bi=from,bd=1e12;for(let i=from;i<g.coords.length;i++){const d=hav(p,g.coords[i]);if(d<bd){bd=d;bi=i}}return bi};
+  const i0=near(a,0);let i1;if(b)i1=near(b,i0);else{i1=i0;while(i1<g.coords.length-1&&g.cum[i1]-g.cum[i0]<maxLen)i1++}
+  return i1>i0?g.coords.slice(i0,i1+1):null}
+async function boostGeo(b,x){
+  const here=S.here&&S.here.slice();let walk=S.conn&&S.conn.routes[b.from.id];if(!walk&&here)try{walk=await getRoute(here,[b.from.lat,b.from.lon])}catch(e){}
+  let ride=null,train=null;const A=[b.from.lat,b.from.lon],B=[x.from.lat,x.from.lon];
+  try{const r=await apiTrip({trip:b.trip,stopId:b.from.id,name:b.from.name,lat:A[0],lon:A[1]});if(r&&r.leg)ride=cutLeg(r.leg,A,B)}catch(e){}
+  try{const r=await apiTrip({trip:x.trip,stopId:x.from.id,name:x.from.name,lat:B[0],lon:B[1]});if(r&&r.leg)train=cutLeg(r.leg,B,null,5000)}catch(e){}
+  return{walk:walk?walk.coords:null,ride:ride||[A,B],rideReal:!!ride,train,A,B}}
+function drawBoost(map,geo,b,x){
+  const g=L.layerGroup();
+  if(geo.train)L.polyline(geo.train,{color:'#14202b',weight:4,opacity:.5,dashArray:'10 7'}).addTo(g);
+  L.polyline(geo.ride,{color:'#fff',weight:10,opacity:.95}).addTo(g);
+  L.polyline(geo.ride,{color:'#e8590c',weight:6,dashArray:geo.rideReal?null:'10 8'}).addTo(g);
+  if(geo.walk)L.polyline(geo.walk,{color:'#0b6bcb',weight:5,opacity:.9,dashArray:'1 9',lineCap:'round'}).addTo(g);
+  const dot=(p,c)=>L.circleMarker(p,{radius:7,color:'#fff',weight:3,fillColor:c,fillOpacity:1}).addTo(g);
+  dot(geo.A,'#e8590c');dot(geo.B,'#14202b');
+  const lab=(p,html,cls)=>L.marker(p,{interactive:false,icon:L.divIcon({className:'bzl',html:'<span class="'+cls+'">'+html+'</span>',iconSize:[0,0]})}).addTo(g);
+  lab(geo.A,'🚶 '+esc(b.from.name.replace(/^.*?,\s*/,''))+'<br><b>'+esc(b.line)+' '+hhmm(b.dep)+'</b>','bz1');
+  lab(geo.B,'přestup '+hhmm(b.end)+'<br><b>'+esc(x.line)+' '+hhmm(x.dep)+'</b>','bz2');
+  return g.addTo(map)}
+function clearBoostMap(){if(boostGrp){boostGrp.remove();boostGrp=null}boostShown=''}
+async function showBoostMap(x,b,quiet){
+  const key=cKey(x)+'>'+b.trip;if(boostShown===key&&boostGrp)return;clearBoostMap();boostShown=key;
+  const geo=await boostGeo(b,x);if(boostShown!==key||S.mode!=='spojeni')return;
+  if(pvLine){pvLine.remove();pvLine=null}boostGrp=drawBoost(smap,geo,b,x);
+  if(!quiet&&sheet.dataset.s==='full')setSheet('mid');
+  const pts=[geo.A,geo.B,...(geo.walk||[]),...geo.ride];if(S.here)pts.push(S.here);setTimeout(()=>fitHome(L.latLngBounds(pts),16,true),quiet?0:350);renderConns()}
+async function drawRunBoost(){const pk=S.pick;if(!pk||!pk.then||!pk.bo)return;
+  const geo=await boostGeo(pk.bo,pk.then.x);if(S.pick!==pk||!rmap)return;if(rBoost)rBoost.remove();geo.walk=null;rBoost=drawBoost(rmap,geo,pk.bo,pk.then.x)}
 function boostHtml(x){
   if(!boostOn()||!S.conn.boost||!(cKey(x) in S.conn.boost))return'';const b=S.conn.boost[cKey(x)];
   if(b===null)return'<div class="boost wait">⚡ Hledám MHD na '+esc(x.from.name)+'…</div>';
@@ -1689,7 +1726,7 @@ function boostHtml(x){
   return'<div class="boost" data-b="1"><span class="bz">⚡ Urychlit MHD</span>'+b.chain.map((c,i)=>badge(c,(b.modes||[])[i])).join('<span class="ar">→</span>')+
     '<b>'+hhmm(b.dep)+(b.delay>0?' <small>+'+b.delay+'</small>':'')+'</b><span>ze zastávky '+esc(b.from.name)+'</span>'+
     '<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span>'+
-    '<span class="bm">na '+esc(x.from.name)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+'</span></div>'}
+    '<button class="bmap'+(boostShown.startsWith(cKey(x)+'>')?' on':'')+'" data-bm="1">🗺 Na mapě</button><span class="bm">na '+esc(x.from.name)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+'</span></div>'}
 function renderConns(){
   if(S.mode!=='spojeni'||!S.conn)return;const ul=$('conns');ul.classList.remove('hidden');
   const now=Date.now(),res=num('res2',1)*60;
@@ -1715,9 +1752,10 @@ const fmtDur=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m
 $('conns').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
   if(b){const a=b.dataset.act;if(a==='direct'){store.set('direct',!onlyDirect());renderConns();connBoosts()}else if(a==='boost'){store.set('boost',!boostOn());renderConns();connBoosts()}else if(a==='reload')findConns();else if(a==='more')findConns(true);return}
   const li=e.target.closest('li.cn');if(!li||!S.conn)return;const x=S.conn.its.find(y=>y.trip===li.dataset.t&&String(y.sched)===li.dataset.s);if(!x)return;
+  if(e.target.closest('[data-bm]')){const b=S.conn.boost[cKey(x)];if(b)showBoostMap(x,b);return}
   if(e.target.closest('[data-b]')){const b=S.conn.boost[cKey(x)];if(!b||b.dep<Date.now()-30000)return;
-    setPick(b,b.from,{arr:b.end,toName:x.from.name,chain:b.chain,then:{line:x.line,dep:x.dep,to:S.conn.to.name,track:x.track}});renderConns();begin(false);return}
-  if(x.dep<Date.now()-30000)return;setPick(x,x.from,{arr:x.arr,toName:S.conn.to.name,chain:x.chain});renderConns();begin(false)});
+    setPick(b,b.from,{arr:b.end,toName:x.from.name,chain:b.chain,then:{line:x.line,dep:x.dep,to:S.conn.to.name,track:x.track,x},bo:b});renderConns();begin(false);return}
+  if(x.dep<Date.now()-30000)return;clearBoostMap();setPick(x,x.from,{arr:x.arr,toName:S.conn.to.name,chain:x.chain});renderConns();begin(false)});
 setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'&&depData&&depData.deps)renderBoard()},5000);
 
 async function refreshTrip(){
@@ -1838,7 +1876,7 @@ function begin(sim){
   const startAt=S.here?S.here.slice():null;if(sim)S.here=null;
   const big=$('bigDef').checked;$('run').classList.toggle('bigmode',big);$('bigBtn').textContent=big?'Podrobně':'Velký režim';
   $('tLab').textContent=S.mode==='trenink'?'Zbývá do plánu':'Zbývá času';$('simBox').classList.toggle('hidden',!sim);
-  view('run');initRmap();setTimeout(()=>{rmap.invalidateSize();rmap.setView([S.dest.lat,S.dest.lon],15);drawRoute()},60);
+  view('run');initRmap();if(rBoost){rBoost.remove();rBoost=null}setTimeout(()=>{rmap.invalidateSize();rmap.setView([S.dest.lat,S.dest.lon],15);drawRoute();drawRunBoost()},60);
   if(deM)deM.setLatLng([S.dest.lat,S.dest.lon]);else deM=pin([S.dest.lat,S.dest.lon]).addTo(rmap);
   subLine();setLvl(0);$('verdict').textContent='…';$('advice').textContent='Zjišťuji polohu a trasu…';
   wake();if($('ntf').checked)askNotif();say(S.mode==='trenink'?'Trénink začíná. Cíl za '+sayMin(target)+'.':'Sleduji. Odjezd v '+hhmm(deadline)+'.');

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stihnu to? – stihnete vlak, nebo musíte běžet?</title>
+<meta name="description" content="Aplikace Stihnu to? podle vaší polohy a jízdního řádu v reálném čase ukáže, jestli stihnete vlak nebo autobus a jak rychle musíte jít.">
+<meta property="og:title" content="Stihnu to?">
+<meta property="og:description" content="Stihnete vlak, nebo musíte běžet? Živé vedení na nádraží, spoje po celé ČR a urychlení přes MHD.">
+<meta property="og:image" content="media/odjezdy.webp">
+<meta name="theme-color" content="#0f1720">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#0f1720;--mute:#5f6b77;--line:#e3e7ec;--acc:#2457f5;--dark:#0f1720;--g:#1f9d55;--y:#e0a100;--o:#e8590c;--r:#d62828;--rad:22px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.6 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Barlow Condensed",Manrope,system-ui,sans-serif;line-height:1.02;margin:0;letter-spacing:-.01em}
+a{color:var(--acc)}
+img,video{display:block;max-width:100%}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+
+/* horní lišta */
+.top{position:sticky;top:0;z-index:20;background:rgba(15,23,32,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.top .wrap{display:flex;align-items:center;gap:14px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:800 21px/1 "Barlow Condensed",sans-serif}
+.brand img{width:32px;height:32px;border-radius:9px}
+.top nav{margin-left:auto;display:flex;gap:4px}
+.top nav a{color:#c9d3dd;text-decoration:none;font-weight:700;font-size:14px;padding:8px 11px;border-radius:999px}
+.top nav a:hover{background:rgba(255,255,255,.1);color:#fff}
+.top nav a.cta{background:var(--acc);color:#fff}
+@media(max-width:760px){.top nav a:not(.cta){display:none}}
+
+/* úvod */
+.hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(36,87,245,.45),transparent 60%),radial-gradient(800px 400px at -10% 110%,rgba(232,89,12,.28),transparent 60%),var(--dark);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-top:56px;padding-bottom:64px}
+.kicker{display:inline-flex;gap:8px;align-items:center;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9fb6ff;background:rgba(36,87,245,.18);padding:6px 12px;border-radius:999px}
+.hero h1{font-size:clamp(52px,9vw,104px);margin:18px 0 14px}
+.hero h1 em{font-style:normal;color:#ffb37a}
+.hero p.lead{font-size:clamp(18px,2.2vw,21px);color:#d4dde6;max-width:34em;margin:0 0 26px}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:16px;text-decoration:none;padding:14px 22px;border-radius:999px;background:#fff;color:var(--dark);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.35);box-shadow:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{font-weight:800;font-size:13px;border-radius:999px;padding:6px 12px;color:#fff}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr;padding-top:36px}.hero .phone{margin:0 auto}}
+
+/* telefon */
+.phone{width:min(300px,78vw);aspect-ratio:390/844;border-radius:44px;padding:10px;background:#05080c;box-shadow:0 0 0 2px #2a3644,0 30px 80px rgba(0,0,0,.45);position:relative}
+.phone video,.phone img{width:100%;height:100%;object-fit:cover;border-radius:35px;background:#0f1720}
+.phone.sm{width:min(250px,70vw);border-radius:38px;padding:8px}.phone.sm video,.phone.sm img{border-radius:31px}
+
+/* sekce */
+section{padding:84px 0}
+.sec-h{max-width:720px;margin:0 0 42px}
+.sec-h .kicker{background:rgba(36,87,245,.1);color:var(--acc)}
+.sec-h h2{font-size:clamp(38px,5.5vw,60px);margin:14px 0 12px}
+.sec-h p{color:var(--mute);margin:0;font-size:18px}
+
+/* kroky */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.step{background:var(--card);border-radius:var(--rad);padding:26px;box-shadow:0 2px 10px rgba(15,23,32,.06)}
+.step b.n{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--dark);color:#fff;font:800 22px/1 "Barlow Condensed",sans-serif;margin-bottom:14px}
+.step h3{font-size:28px;margin-bottom:6px}
+.step p{margin:0;color:var(--mute)}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+
+/* škála tempa */
+.scale{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:22px}
+.scale span{border-radius:14px;padding:12px 10px;color:#fff;font-weight:800;font-size:14px;text-align:center}
+@media(max-width:700px){.scale{grid-template-columns:repeat(3,1fr)}}
+
+/* funkce */
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding:56px 0;border-top:1px solid var(--line)}
+.feat:first-of-type{border-top:0}
+.feat.rev .media{order:-1}
+.feat .media{display:flex;justify-content:center;gap:18px}
+.feat h3{font-size:clamp(34px,4.4vw,48px);margin:12px 0 14px}
+.feat p{margin:0 0 14px}
+.feat ul{margin:0;padding:0;list-style:none}
+.feat li{padding:7px 0 7px 30px;position:relative}
+.feat li::before{content:"";position:absolute;left:4px;top:15px;width:12px;height:12px;border-radius:4px;background:var(--acc)}
+.tag{display:inline-block;font-weight:800;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;padding:5px 11px;border-radius:999px;background:rgba(36,87,245,.1);color:var(--acc)}
+.tag.new{background:#ffe8d9;color:#b23f00}
+@media(max-width:860px){.feat{grid-template-columns:1fr;gap:28px}.feat.rev .media{order:0}.feat .media .phone.sm:nth-child(2){display:none}}
+
+/* galerie */
+.gal{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 22px 24px;margin:0 -22px}
+.gal figure{margin:0;flex:0 0 auto;scroll-snap-align:center;text-align:center}
+.gal figcaption{font-weight:700;font-size:14px;color:var(--mute);margin-top:12px}
+
+/* tmavý blok */
+.darkbox{background:var(--dark);color:#e6ecf2;border-radius:30px;padding:44px;display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.darkbox h3{font-size:34px;color:#fff;margin-bottom:10px}
+.darkbox p{color:#b8c4cf;margin:0 0 10px}
+.darkbox ol{margin:0;padding-left:22px}
+.darkbox li{margin:6px 0}
+.darkbox a{color:#9fb6ff}
+@media(max-width:860px){.darkbox{grid-template-columns:1fr;padding:28px}}
+
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.faq details{background:var(--card);border-radius:18px;padding:18px 20px;box-shadow:0 2px 10px rgba(15,23,32,.05)}
+.faq summary{font-weight:800;cursor:pointer;list-style:none}
+.faq summary::after{content:"+";float:right;color:var(--acc);font-weight:800}
+.faq details[open] summary::after{content:"–"}
+.faq p{color:var(--mute);margin:10px 0 0}
+@media(max-width:860px){.faq{grid-template-columns:1fr}}
+
+footer{background:var(--dark);color:#93a1ae;padding:40px 0 calc(90px + env(safe-area-inset-bottom));font-size:14px}
+footer a{color:#c9d3dd}
+footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="wrap">
+  <a class="brand" href="#"><img src="../icon-192.png" alt="">Stihnu to?</a>
+  <nav><a href="#jak">Jak to funguje</a><a href="#funkce">Funkce</a><a href="#instalace">Instalace</a><a class="cta" href="../">Otevřít aplikaci</a></nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <span class="kicker">Webová aplikace pro Android i iPhone</span>
+    <h1>Stihnu to,<br>nebo mám <em>běžet?</em></h1>
+    <p class="lead">Stihnu to? podle vaší polohy a živého jízdního řádu ukáže, jestli stihnete vlak nebo autobus, jak rychle musíte jít a kolik vám zbývá. Cestou vás průběžně vede – barvou, čísly i hlasem.</p>
+    <div class="btns">
+      <a class="btn pri" href="../">Otevřít aplikaci</a>
+      <a class="btn ghost" href="../?demo=1">Vyzkoušet ukázku</a>
+    </div>
+    <div class="chips">
+      <span class="chip" style="background:var(--g)">V klidu chůzí</span>
+      <span class="chip" style="background:#5c9e2e">Rychlou chůzí</span>
+      <span class="chip" style="background:var(--y);color:#1b1300">Klusem</span>
+      <span class="chip" style="background:var(--o)">Během</span>
+      <span class="chip" style="background:var(--r)">Sprintem</span>
+    </div>
+  </div>
+  <div class="phone"><video src="media/mapa.mp4" poster="media/mapa-poster.webp" autoplay muted loop playsinline preload="metadata"></video></div>
+</div></header>
+
+<section id="jak"><div class="wrap">
+  <div class="sec-h"><span class="kicker">Jak to funguje</span><h2>Tři klepnutí a víte, na čem jste</h2>
+    <p>Žádné zadávání času ani hledání v jízdních řádech. Aplikace zná vaši polohu, pěší trasu i odjezdy.</p></div>
+  <div class="steps">
+    <div class="step"><b class="n">1</b><h3>Klepněte na mapu</h3><p>Na nádraží nebo zastávku, kam míříte. Když je v okolí více zastávek, nabídne vám je k výběru.</p></div>
+    <div class="step"><b class="n">2</b><h3>Vyberte spoj</h3><p>U každého odjezdu hned vidíte, jestli ho stihnete chůzí, klusem, během – nebo už vůbec.</p></div>
+    <div class="step"><b class="n">3</b><h3>Vyrazte</h3><p>Aplikace průběžně počítá potřebnou rychlost a hlásí, jestli máte přidat, nebo můžete zvolnit.</p></div>
+  </div>
+  <div class="scale" aria-label="Stupně potřebného tempa">
+    <span style="background:var(--g)">V POHODĚ</span><span style="background:#5c9e2e">JDI SVIŽNĚ</span><span style="background:var(--y);color:#1b1300">PŘIDEJ!</span>
+    <span style="background:var(--o)">BĚŽ!</span><span style="background:var(--r)">SPRINT!</span><span style="background:#6d1020">NESTIHNEŠ</span>
+  </div>
+</div></section>
+
+<section id="funkce" style="background:#fff"><div class="wrap">
+  <div class="sec-h"><span class="kicker">Funkce</span><h2>Všechno, co potřebujete cestou na vlak</h2></div>
+
+  <div class="feat">
+    <div>
+      <span class="tag">Odjezdy z mapy</span>
+      <h3>Rovnou vidíte, co stihnete</h3>
+      <p>Po klepnutí na zastávku se zobrazí nejbližší odjezdy vlaků i autobusů. Každý spoj má barevný štítek podle toho, jak rychle byste museli jít.</p>
+      <ul>
+        <li>Pěší trasa po skutečných ulicích a chodnících</li>
+        <li>Filtr Vlaky / Autobusy a MHD, symboly druhu dopravy</li>
+        <li>Zpoždění tam, kde ho dopravce hlásí</li>
+        <li>Oblíbená místa a rychlé zkratky na ploše telefonu</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><img src="media/odjezdy.webp" alt="Odjezdy z nádraží s barevnými štítky" loading="lazy"></div></div>
+  </div>
+
+  <div class="feat rev">
+    <div>
+      <span class="tag">Živé vedení</span>
+      <h3>Přidej, nebo zvolni</h3>
+      <p>Během cesty aplikace každou sekundu přepočítává, kolik vám zbývá času a metrů a jakou rychlost potřebujete. Celá obrazovka mění barvu podle situace.</p>
+      <ul>
+        <li>Hlasové pokyny v češtině a upozornění na liště</li>
+        <li>Velký režim – čitelný i za běhu</li>
+        <li>Rezerva v minutách pro chůzi i běh</li>
+        <li>Kalibrace a postupné učení vašeho tempa</li>
+        <li>Obrazovka během vedení nezhasne</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><img src="media/beh.webp" alt="Živé vedení – přidej" loading="lazy"></div><div class="phone sm"><img src="media/beh2.webp" alt="Živé vedení – rezerva" loading="lazy"></div></div>
+  </div>
+
+  <div class="feat">
+    <div>
+      <span class="tag">Spojení po celé ČR</span>
+      <h3>Odkud – kam, i s přestupy</h3>
+      <p>Zadejte výchozí stanici a cíl. Aplikace vypíše spoje – vlaky, autobusy i MHD – a u každého rovnou ukáže, jestli ho z místa, kde stojíte, stihnete.</p>
+      <ul>
+        <li>Přímé spoje i spojení s přestupy</li>
+        <li>„Vyraz nejpozději v …“ u spojů, které v klidu stihnete</li>
+        <li>Jedno klepnutí na spoj spustí živé vedení</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><video src="media/spojeni.mp4" poster="media/spojeni-poster.webp" autoplay muted loop playsinline preload="none"></video></div></div>
+  </div>
+
+  <div class="feat rev">
+    <div>
+      <span class="tag new">Novinka · Urychlení trasy</span>
+      <h3>Pěšky to nestihnete? Svezte se.</h3>
+      <p>Když vlak z nádraží B pěšky ani během nestihnete, aplikace sama najde autobus nebo MHD z místa, kde jste, který vás na nádraží doveze včas – nejlépe přímo a s dostatkem času na přestup.</p>
+      <ul>
+        <li>Linka, odjezd a zastávka, na kterou musíte dojít</li>
+        <li>Kolik minut zbude na přestup</li>
+        <li>Celá cesta na mapě: chůze, jízda MHD a přestup</li>
+        <li>Vedení nejdřív na zastávku MHD, s navazujícím vlakem v záhlaví</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><img src="media/urychleni.webp" alt="Návrh urychlení přes MHD" loading="lazy"></div><div class="phone sm"><img src="media/urychleni-mapa.webp" alt="Urychlená cesta na mapě" loading="lazy"></div></div>
+  </div>
+
+  <div class="feat">
+    <div>
+      <span class="tag">Vlaky na mapě</span>
+      <h3>Kde je teď můj vlak</h3>
+      <p>Mapa ukazuje polohy vlaků (a na přání i autobusů a MHD) se směrem jízdy. Klepnutím na vozidlo zobrazíte linku, cíl, zpoždění a příští zastávku.</p>
+      <ul>
+        <li>Polohy dopočtené z jízdního řádu a hlášeného zpoždění</li>
+        <li>Tlačítko „Moje poloha“ pro rychlý návrat</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><video src="media/vlaky.mp4" poster="media/vlaky-poster.webp" autoplay muted loop playsinline preload="none"></video></div></div>
+  </div>
+
+  <div class="feat rev">
+    <div>
+      <span class="tag">Výsledky a komunita</span>
+      <h3>Každý doběh se počítá</h3>
+      <p>Aplikace si zapisuje vaše dobíhání: trasu, čas, tempo i to, jak těsně jste spoj stihli. Body získáte za vzdálenost, rychlost a „o vlásek“.</p>
+      <ul>
+        <li>Vlastní statistiky, rekordy a historie doběhů</li>
+        <li>Veřejný žebříček – jen přezdívka a čísla, bez polohy a bez e-mailu</li>
+        <li>Hráči, nejlepší doběhy a „Králové stanic“</li>
+        <li>Nereálné výkony (chyby GPS) se do žebříčku nepočítají</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><video src="media/vysledky.mp4" poster="media/vysledky-poster.webp" autoplay muted loop playsinline preload="none"></video></div></div>
+  </div>
+</div></section>
+
+<section id="galerie"><div class="wrap">
+  <div class="sec-h"><span class="kicker">Galerie</span><h2>Jak to vypadá</h2><p>Snímky z ukázkového režimu se smyšlenou polohou a jízdním řádem.</p></div>
+  <div class="gal">
+    <figure><div class="phone sm"><img src="media/odjezdy.webp" alt="" loading="lazy"></div><figcaption>Odjezdy ze stanice</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/beh.webp" alt="" loading="lazy"></div><figcaption>Živé vedení</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/urychleni.webp" alt="" loading="lazy"></div><figcaption>Urychlení přes MHD</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/urychleni-beh.webp" alt="" loading="lazy"></div><figcaption>Vedení na autobus s přestupem</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/vlak-detail.webp" alt="" loading="lazy"></div><figcaption>Detail vlaku</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/vysledky.webp" alt="" loading="lazy"></div><figcaption>Moje výsledky</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/zebricek.webp" alt="" loading="lazy"></div><figcaption>Žebříček hráčů</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/kralove.webp" alt="" loading="lazy"></div><figcaption>Králové stanic</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="instalace" style="padding-top:20px"><div class="wrap">
+  <div class="darkbox">
+    <div>
+      <h3>Instalace do telefonu</h3>
+      <p>Stihnu to? je webová aplikace – nic se nestahuje z obchodu a funguje hned.</p>
+      <ol>
+        <li>Otevřete <a href="../">stihnuto.netlify.app</a> v Chromu (Android) nebo Safari (iPhone).</li>
+        <li>Android: nabídka ⋮ → <b>Instalovat aplikaci</b> / <b>Přidat na plochu</b>.<br>iPhone: tlačítko Sdílet → <b>Přidat na plochu</b>.</li>
+        <li>Povolte přístup k poloze, případně i upozornění.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Data a soukromí</h3>
+      <p>Poloha se zpracovává jen ve vašem telefonu. Do veřejného žebříčku se odesílají pouze čísla (vzdálenost, čas, tempo, název stanice) pod přezdívkou, kterou si zvolíte; účet můžete kdykoli smazat.</p>
+      <p>Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>). Mapa: © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Pěší trasy: OSRM.</p>
+    </div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <div class="sec-h"><span class="kicker">Časté otázky</span><h2>Dobré vědět</h2></div>
+  <div class="faq">
+    <details><summary>Je aplikace zdarma?</summary><p>Ano. Jde o nekomerční projekt s otevřeným zdrojovým kódem.</p></details>
+    <details><summary>Pro které spoje funguje?</summary><p>Pro vlaky, autobusy i MHD po celé České republice, včetně spojení s přestupy. Zpoždění se zobrazuje u dopravců, kteří ho zveřejňují.</p></details>
+    <details><summary>Jak přesná je poloha vlaků?</summary><p>Polohy vozidel jsou dopočtené z jízdního řádu a hlášeného zpoždění, nejde o GPS přímo z vlaku.</p></details>
+    <details><summary>Jak aplikace ví, jak rychle chodím?</summary><p>V nastavení si zadáte běžnou rychlost chůze a běhu, případně je změříte kalibrací. Aplikace je pak podle vašich cest postupně zpřesňuje.</p></details>
+    <details><summary>Mohu si to vyzkoušet bez cesty na nádraží?</summary><p>Ano – <a href="../?demo=1">ukázkový režim</a> používá smyšlenou polohu a jízdní řád a pohyb simuluje.</p></details>
+    <details><summary>Co když nemám signál?</summary><p>Aplikace se po prvním otevření načte i bez sítě a doběhy do žebříčku odešle, až bude signál zpět. Jízdní řády a mapa ale připojení potřebují.</p></details>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div><b style="color:#fff;font:800 20px 'Barlow Condensed',sans-serif">Stihnu to?</b><br>Nekomerční projekt · Jan Novák</div>
+  <div>Data: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous – zdroje</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
+  <div><a href="../">Otevřít aplikaci</a> · <a href="../?demo=1">Ukázka</a></div>
+</div></footer>
+
+<script>
+// videa přehrávat jen když jsou vidět (šetří data i baterii)
+const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(v.preload==='none')v.preload='auto';v.play().catch(()=>{})}else v.pause()}),{threshold:.25});
+document.querySelectorAll('video').forEach(v=>io.observe(v));
+</script>
+</body>
+</html>
