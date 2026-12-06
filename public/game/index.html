@@ -1856,20 +1856,25 @@ function boostHtml(P,x){
     '<span class="bm">na '+esc(x.from.name)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+(on?'':' · klepnutím ukážu trasu')+'</span></div>'}
 const fmtM=d=>d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.',',')+' km';
 /* ---- jízdenky: odkazy na weby dopravců podle úseků cesty ---- */
+// PID: aplikace PID Lítačka v obchodě daného telefonu (je-li nainstalovaná, obchod nabídne „Otevřít“)
+const PID_APP=(()=>{const u=navigator.userAgent||'';
+  if(/Android/i.test(u))return'https://play.google.com/store/apps/details?id=cz.dpp.praguepublictransport';
+  if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return'https://apps.apple.com/cz/app/id983071129';
+  return'https://pid.cz/informace-k-cestovani/mobilni-aplikace/'})();
 const TIX=[
   [/regio\s*jet|student\s*agency/i,'RegioJet','https://regiojet.cz/'],
   [/leo\s*express/i,'Leo Express','https://www.leoexpress.com/cs'],
   [/arriva/i,'Arriva','https://www.arriva.cz/cs/na-cesty/sms-jizdenka'],
   [/české dráhy|ceske drahy|^čd\b|^cd\b/i,'České dráhy','https://www.cd.cz/eshop/'],
-  [/pid|pražská integrovaná|ropid|dopravní podnik hl/i,'PID','https://pid.cz/jizdne-a-tarif/jak-poridit-jizdenku/']];
+  [/pid|pražská integrovaná|ropid|dopravní podnik hl/i,'PID Lítačka',PID_APP]];
 function ticketsOf(segs){const out=[],seen=new Set(),add=(n,u)=>{if(!seen.has(n)){seen.add(n);out.push([n,u])}};
   for(const s of segs){if(s.walk)continue;const a=String(s.agency||''),pid=/PID/.test(String(s.trip||''));
-    const m=TIX.find(t=>t[0].test(a));if(m)add(m[1],m[2]);if(pid&&!(m&&m[1]==='PID'))add('PID','https://pid.cz/jizdne-a-tarif/jak-poridit-jizdenku/');
+    const m=TIX.find(t=>t[0].test(a));if(m)add(m[1],m[2]);if(pid&&!(m&&m[1]==='PID Lítačka'))add('PID Lítačka',PID_APP);
     if(!m&&!pid&&a)add(a,'https://idos.cz/')}
   if(!out.length)add('IDOS','https://idos.cz/');return out}
 function tixHtml(segs){const t=ticketsOf(segs);
   return'<div class="tix"><span>🎫 Koupit jízdenku:</span>'+t.map(([n,u])=>'<a href="'+u+'" target="_blank" rel="noopener">'+esc(n)+(u==='https://idos.cz/'&&n!=='IDOS'?' (IDOS)':'')+' ↗</a>').join('')+
-    (t.some(x=>x[0]==='PID')&&t.length>1?'<small>V oblasti PID platí jízdenky PID i ve vlacích zapojených do PID.</small>':'')+'</div>'}
+    (t.some(x=>x[0]==='PID Lítačka')&&t.length>1?'<small>V oblasti PID platí jízdenky PID i ve vlacích zapojených do PID.</small>':'')+'</div>'}
 function detHtml(P,x,v){ // rozpis úseků vybrané cesty
   const segs=planSegs(P,x,v),rides=segs.filter(s=>!s.walk);let h='<div class="det"><ol class="segs">',prevArr=null;
   segs.forEach((s,i)=>{
