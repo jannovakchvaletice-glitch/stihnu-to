@@ -13,7 +13,7 @@
 <link rel="manifest" href="/app/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--ink:#0f1720;--mute:#5f6b77;--line:#e3e7ec;--acc:#2457f5;--dark:#0f1720;--g:#1f9d55;--y:#e0a100;--o:#e8590c;--r:#d62828;--rad:22px}
 *{box-sizing:border-box}
@@ -111,6 +111,43 @@ section{padding:84px 0}
 .faq p{color:var(--mute);margin:10px 0 0}
 @media(max-width:860px){.faq{grid-template-columns:1fr}}
 
+
+/* výběr vzhledu */
+#vzhled{padding-top:64px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.pk{border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(15,23,32,.12)}
+.pk .ptop{padding:26px 26px 0;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:end;min-height:330px}
+.pk h3{font-size:40px;margin:6px 0 10px}
+.pk p{margin:0 0 10px}
+.pk .phone.sm{width:min(190px,40vw);border-radius:30px 30px 0 0;padding:7px 7px 0;margin-bottom:-2px}
+.pk .phone.sm img{border-radius:24px 24px 0 0;height:330px;object-fit:cover;object-position:top}
+.pk .foot{padding:20px 26px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pk.cl{background:#fff}
+.pk.cl .foot{border-top:1px solid var(--line)}
+.pk.gm{background:#4f7a2c;color:#1c1b18;border-radius:0;border:3px solid;border-color:#f3f1ea #2f2d29 #2f2d29 #f3f1ea;box-shadow:8px 8px 0 rgba(0,0,0,.35);font-family:"Pixelify Sans",Manrope,sans-serif}
+.pk.gm .tb{background:linear-gradient(90deg,#2c4a8c,#4a6fb8);color:#fff;font:10px/1 "Press Start 2P",monospace;padding:9px 10px;display:flex}
+.pk.gm .tb i{margin-left:auto;font-style:normal;background:#c6c3b8;color:#1c1b18;padding:2px 5px;border:2px solid;border-color:#f3f1ea #2f2d29 #2f2d29 #f3f1ea}
+.pk.gm .ptop{background:#c6c3b8;margin:0;padding:22px 22px 0;grid-template-columns:1fr}
+.pk.gm h3{font:18px/1.5 "Press Start 2P",monospace;margin:4px 0 10px}
+.pk.gm .tag{background:#b3261e;color:#fff;font:8px/1 "Press Start 2P",monospace;letter-spacing:0;padding:6px 7px;border-radius:0}
+.pk.gm .scn{position:relative;border:3px solid #2f2d29;margin:6px 0 0;background:#3d6522}
+.pk.gm canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.pk.gm .hud{position:absolute;left:8px;top:8px;font:8px/1.6 "Press Start 2P",monospace;color:#fff;background:rgba(10,14,8,.78);border:2px solid #fff;padding:6px 8px}
+.pk.gm .hud .t{font-size:13px;color:#ffe45c}.pk.gm .hud b{display:inline-block;margin-top:3px;padding:2px 5px;color:#1b1300;background:#e0a100}
+.pk.gm .foot{background:#c6c3b8;border-top:3px solid #6f6c63}
+.pk.gm .thumbs{display:flex;gap:8px;margin-top:12px}
+.pk.gm .thumbs img{width:33%;height:190px;object-fit:cover;object-position:top;border:3px solid #2f2d29;background:#000}
+.gbtn{display:inline-flex;align-items:center;gap:8px;font:11px/1.2 "Press Start 2P",monospace;text-decoration:none;padding:14px 16px;background:#3fae4b;color:#fff;text-shadow:2px 2px 0 #1b5e22;border:3px solid;border-color:#8be08f #1b5e22 #1b5e22 #8be08f}
+.gbtn.alt{background:#c6c3b8;color:#1c1b18;text-shadow:none;border-color:#f3f1ea #2f2d29 #2f2d29 #f3f1ea}
+.same{margin-top:18px;text-align:center;color:var(--mute);font-size:15px}
+.mapban{display:grid;grid-template-columns:1.4fr 1fr;margin-top:26px;text-decoration:none;color:#1c1b18;background:#c6c3b8;border:3px solid;border-color:#f3f1ea #2f2d29 #2f2d29 #f3f1ea;box-shadow:8px 8px 0 rgba(0,0,0,.35);font-family:"Pixelify Sans",Manrope,sans-serif}
+.mapban img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;border-right:3px solid #2f2d29}
+.mapban .mb{display:flex;flex-direction:column;gap:12px;padding:22px}
+.mapban .tag{align-self:flex-start;background:#b3261e;color:#fff;font:8px/1 "Press Start 2P",monospace;letter-spacing:0;padding:6px 7px;border-radius:0}
+.mapban b{font:16px/1.5 "Press Start 2P",monospace}
+@media(max-width:800px){.mapban{grid-template-columns:1fr}.mapban img{border-right:0;border-bottom:3px solid #2f2d29}}
+.btn.chosen::after{content:"";}
+@media(max-width:900px){.pick{grid-template-columns:1fr}.pk .ptop{grid-template-columns:1fr}.pk.cl .phone.sm{margin:0 auto}}
 footer{background:var(--dark);color:#93a1ae;padding:40px 0 calc(90px + env(safe-area-inset-bottom));font-size:14px}
 footer a{color:#c9d3dd}
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-between}
@@ -120,7 +157,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
 
 <div class="top"><div class="wrap">
   <a class="brand" href="#"><img src="/icon-192.png" alt="">Stihnu to?</a>
-  <nav><a href="#jak">Jak to funguje</a><a href="#funkce">Funkce</a><a href="#instalace">Instalace</a><a class="cta" href="/app/">Otevřít aplikaci</a></nav>
+  <nav><a href="#vzhled">Vzhled</a><a href="/mapa/">Mapa provozu</a><a href="#jak">Jak to funguje</a><a href="#funkce">Funkce</a><a href="#instalace">Instalace</a><a class="cta" href="/app/" data-open>Otevřít aplikaci</a></nav>
 </div></div>
 
 <header class="hero"><div class="wrap">
@@ -129,8 +166,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <h1>Stihnu to,<br>nebo mám <em>běžet?</em></h1>
     <p class="lead">Napište, kam chcete. Stihnu to? najde nejrychlejší cestu z místa, kde právě stojíte – MHD, vlak, autobus i jejich kombinace – a u každé možnosti řekne, jestli ji stihnete chůzí, během, nebo už jen sprintem. Cestou vás pak vede barvou, čísly i hlasem.</p>
     <div class="btns">
-      <a class="btn pri" href="/app/">Otevřít aplikaci</a>
-      <a class="btn ghost" href="/app/?demo=1">Vyzkoušet ukázku</a>
+      <a class="btn pri" href="/app/" data-open>Otevřít aplikaci</a>
+      <a class="btn ghost" href="#vzhled">Klasika, nebo hra? ↓</a>
     </div>
     <div class="chips">
       <span class="chip" style="background:var(--g)">V klidu chůzí</span>
@@ -142,6 +179,39 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
   </div>
   <div class="phone"><video src="media/fast.mp4" poster="media/fast-poster.webp" autoplay muted loop playsinline preload="metadata"></video></div>
 </div></header>
+
+
+<section id="vzhled" style="padding-bottom:30px"><div class="wrap">
+  <div class="sec-h"><span class="kicker">Vyberte si vzhled</span><h2>Klasika, nebo hra?</h2>
+    <p>Aplikace má dva vzhledy se stejnými funkcemi. Vyberte si, jak ji chcete mít – přepnout můžete kdykoli v nastavení.</p></div>
+  <div class="pick">
+    <div class="pk cl">
+      <div class="ptop">
+        <div><span class="tag">Klasický vzhled</span><h3>Přehledně a rychle</h3>
+          <p>Čistý moderní vzhled s celoobrazovkovou mapou. Velká čísla a barvy, které přečtete i za běhu.</p>
+          <ul style="margin:0;padding-left:20px;color:var(--mute)"><li>moderní, střídmý design</li><li>nejlepší čitelnost na slunci</li><li>vhodné pro každodenní dojíždění</li></ul></div>
+        <div class="phone sm"><img src="media/fast.webp" alt="Klasický vzhled aplikace" loading="lazy"></div>
+      </div>
+      <div class="foot"><a class="btn pri" href="/app/" data-skin="app">Otevřít klasickou verzi</a><a class="btn" style="box-shadow:none;border:1.5px solid var(--line)" href="/app/?demo=1">Ukázka</a></div>
+    </div>
+    <div class="pk gm">
+      <div class="tb">STIHNU TO? – HERNÍ VERZE<i>×</i></div>
+      <div class="ptop">
+        <div><span class="tag">NOVÉ · HERNÍ VZHLED</span><h3>Dojíždění jako hra</h3>
+          <p>Retro pixelový vzhled s herními okny. Po každém stihnutém spoji vyjde zvláštní vydání „Deníku nádraží“ a body se sčítají do žebříčku.</p>
+          <div class="scn"><canvas id="cv" width="384" height="232" aria-label="Pixelová krajina s nádražím, vlakem a běžícím cestujícím"></canvas>
+            <div class="hud" aria-hidden="true">ODJEZD SP 7:58<br><span class="t" id="hudT">3:12</span><br>POTŘEBUJETE <span id="hudV">7,8</span> KM/H<br><b id="hudL">KLUSEM</b></div></div>
+          <div class="thumbs"><img src="media/game-fast.webp" alt="Herní vzhled – Nejrychleji kam" loading="lazy"><img src="media/game-cil.webp" alt="Herní vzhled – Deník nádraží po doběhu" loading="lazy"><img src="media/game-zebricek.webp" alt="Herní vzhled – žebříček" loading="lazy"></div></div>
+      </div>
+      <div class="foot"><a class="gbtn" href="/game/" data-skin="game">▶ HRÁT</a><a class="gbtn alt" href="/game/?demo=1">UKÁZKA</a></div>
+    </div>
+  </div>
+  <p class="same">Obě verze sdílejí vaše nastavení, výsledky i účet v žebříčku.</p>
+  <a class="mapban" href="/mapa/">
+    <img src="media/mapa-hra.webp" alt="Pixelová mapa provozu Kutné Hory s vlaky, autobusy a MHD" loading="lazy">
+    <span class="mb"><span class="tag">NOVÉ · MAPA PROVOZU</span><b>Celé město jako herní mapa</b><span>Vlaky, autobusy a MHD jezdí po pixelové Kutné Hoře podle jízdního řádu a hlášených zpoždění. Klepněte na vozidlo a uvidíte linku, směr a zpoždění. Zatím jen Kutná Hora.</span><span class="gbtn" style="align-self:flex-start">▶ OTEVŘÍT MAPU</span></span>
+  </a>
+</div></section>
 
 <section id="jak"><div class="wrap">
   <div class="sec-h"><span class="kicker">Jak to funguje</span><h2>Napíšete cíl a víte, na čem jste</h2>
@@ -305,6 +375,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
 <section style="padding-top:0"><div class="wrap">
   <div class="sec-h"><span class="kicker">Časté otázky</span><h2>Dobré vědět</h2></div>
   <div class="faq">
+    <details><summary>Jaký je rozdíl mezi klasickou a herní verzí?</summary><p>Jen vzhled. Obě mají stejné funkce a sdílejí nastavení, výsledky i účet v žebříčku. Herní verze navíc po stihnutém spoji ukáže novinový titulek. Přepnout lze kdykoli v nastavení aplikace.</p></details>
     <details><summary>Je aplikace zdarma?</summary><p>Ano. Jde o nekomerční projekt s <a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">otevřeným zdrojovým kódem</a> (licence MIT).</p></details>
     <details><summary>Pro které spoje funguje?</summary><p>Pro vlaky, autobusy i MHD po celé České republice, včetně spojení s přestupy. Zpoždění se zobrazuje u dopravců, kteří ho zveřejňují.</p></details>
     <details><summary>Jak přesná je poloha vlaků?</summary><p>Polohy vozidel jsou dopočtené z jízdního řádu a hlášeného zpoždění, nejde o GPS přímo z vlaku.</p></details>
@@ -321,6 +392,68 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
 </div></footer>
 
 <script>
+// zvolená verze aplikace (klasická / herní)
+let skin='app';try{skin=localStorage.getItem('skin')||'app'}catch(e){}
+document.querySelectorAll('[data-open]').forEach(a=>{a.href='/'+(skin==='game'?'game':'app')+'/';if(skin==='game')a.textContent=a.textContent.replace('Otevřít aplikaci','▶ Hrát')});
+document.querySelectorAll('[data-skin]').forEach(a=>a.addEventListener('click',()=>{try{localStorage.setItem('skin',a.dataset.skin)}catch(e){}}));
+/* ---------- izometrická pixelová scéna (kreslí se kódem, žádné obrázky) ---------- */
+const cv=document.getElementById('cv'),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+const W=cv.width,H=cv.height,TW=32,TH=16,N=14,OX=W/2,OY=6;
+const P=(i,j)=>[OX+(i-j)*TW/2,OY+(i+j)*TH/2];
+const RAIL=8,ROAD=10; // řada s kolejí (j) a sloupec se silnicí (i)
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const grassC=[...Array(N*N)].map(()=>['#5e8c35','#588531','#64933a','#55802f'][Math.floor(rnd()*4)]);
+const trees=[[1,2],[2,1],[3,3],[1,5],[12,2],[11,1],[13,4],[2,12],[4,13],[1,10],[12,12],[13,10],[6,2],[5,12]];
+const houses=[[3,11,'#c75b39'],[4,9,'#3f6fa8'],[12,10,'#c75b39'],[11,12,'#8a5a9e'],[6,11,'#c79a39']];
+function dia(i,j,c,dz=0){const[a,b]=P(i,j);x.fillStyle=c;x.beginPath();x.moveTo(a,b-dz);x.lineTo(a+TW/2,b+TH/2-dz);x.lineTo(a,b+TH-dz);x.lineTo(a-TW/2,b+TH/2-dz);x.closePath();x.fill()}
+function box(i,j,h,top,left,right,sw=1,sh=1){ // kvádr přes sw×sh dlaždic
+  const[a,b]=P(i,j),[c,d]=P(i+sw,j),[e,f]=P(i+sw,j+sh),[g,k]=P(i,j+sh);
+  const pts=[[a,b],[c+0,d],[e,f],[g,k]].map(([p,q])=>[p,q+TH/2]); // rohy podstavy (střed spodní hrany)
+  const T=pts.map(([p,q])=>[p,q-h]);
+  x.fillStyle=left;x.beginPath();x.moveTo(...pts[3]);x.lineTo(...pts[2]);x.lineTo(...T[2]);x.lineTo(...T[3]);x.fill();
+  x.fillStyle=right;x.beginPath();x.moveTo(...pts[2]);x.lineTo(...pts[1]);x.lineTo(...T[1]);x.lineTo(...T[2]);x.fill();
+  x.fillStyle=top;x.beginPath();T.forEach((p,n)=>n?x.lineTo(...p):x.moveTo(...p));x.fill()}
+function ground(){
+  for(let s=0;s<2*N;s++)for(let i=0;i<N;i++){const j=s-i;if(j<0||j>=N)continue;
+    let c=grassC[i*N+j];if(i===ROAD&&j>RAIL)c='#8d8a80';if(j===RAIL)c='#8b6b45';if((i===8||i===9)&&j===RAIL-1)c='#b9b3a3';dia(i,j,c);
+    if(i===ROAD&&j>RAIL&&j%2){const[a,b]=P(i,j);x.fillStyle='#e9e3cf';x.fillRect(a-1,b+7,2,2)}}
+  // koleje: pražce a kolejnice
+  for(let i=0;i<N;i++){const[a,b]=P(i,RAIL);x.fillStyle='#5a3d22';for(let t=0;t<4;t++)x.fillRect(a-12+t*7,b+3+t*3.5,4,2)}
+  const[a0,b0]=P(0,RAIL),[a1,b1]=P(N,RAIL);x.strokeStyle='#d8d8d8';x.lineWidth=1;
+  for(const o of[5,11]){x.beginPath();x.moveTo(a0-TW/2+o*.9,b0+TH/2-3+o*.45);x.lineTo(a1-TW/2+o*.9,b1+TH/2-3+o*.45);x.stroke()}}
+function tree(i,j){const[a,b]=P(i,j);x.fillStyle='#5a3d22';x.fillRect(a-1,b+2,3,7);x.fillStyle='#2f5d1c';x.fillRect(a-6,b-6,12,9);x.fillStyle='#3f7a25';x.fillRect(a-5,b-9,9,6);x.fillStyle='#4f9030';x.fillRect(a-3,b-11,5,4)}
+function house(i,j,roof){box(i,j,9,'#e7dcc4','#cdbf9f','#b6a786');const[a,b]=P(i,j);x.fillStyle=roof;x.beginPath();x.moveTo(a-TW/2,b+TH/2-9);x.lineTo(a,b-6);x.lineTo(a+TW/2,b+TH/2-9);x.lineTo(a,b+TH-9);x.fill();
+  x.fillStyle='#3b4a5c';x.fillRect(a-9,b+8,3,3);x.fillRect(a+6,b+8,3,3)}
+function station(){box(7,RAIL-2,14,'#d9cdb0','#c2b28e','#a99874',3,1);const[a,b]=P(7,RAIL-2),[c,d]=P(10,RAIL-2);
+  x.fillStyle='#9c2f22';x.beginPath();x.moveTo(a,b-16+TH/2);x.lineTo(c,d-16+TH/2);x.lineTo(c+TW/2,d-10+TH);x.lineTo(a+TW/2,b-10+TH);x.fill();
+  x.fillStyle='#1d2a3a';for(let n=0;n<3;n++){const[p,q]=P(7.5+n,RAIL-1);x.fillRect(p-3,q-3,5,6)}
+  const[s,t]=P(8.5,RAIL-1.6);x.fillStyle='#fff';x.fillRect(s-12,t-24,26,8);x.fillStyle='#1d2a3a';x.font='6px monospace';x.fillText('NÁDR.',s-11,t-18)}
+function clockSign(now){const[a,b]=P(9.8,RAIL-1.2);x.fillStyle='#1d2a3a';x.fillRect(a,b-28,2,22);x.fillStyle='#fff';x.fillRect(a-5,b-36,12,10);x.fillStyle='#d62828';x.fillRect(a,b-33,1,4);x.fillRect(a+1,b-31,3,1)}
+function train(pos){ // tři vozy jedoucí po koleji
+  const cols=[['#c0392b','#a93226','#922b21'],['#e0a100','#c18a00','#a37500'],['#e0a100','#c18a00','#a37500']];
+  for(let k=2;k>=0;k--){const i=pos-k*1.15;if(i<-1.2||i>N)continue;const[top,l,r]=cols[k];box(i,RAIL,9,top,l,r,1,1);
+    const[a,b]=P(i+.5,RAIL);x.fillStyle='#bfe3ff';x.fillRect(a-4,b-4,3,2);x.fillRect(a+2,b-1,3,2)}}
+function person(t,phase){const j=N-.5-t*(N-RAIL-1.2),[a,b]=P(ROAD+.5,j);const run=phase%2;
+  x.fillStyle='#ffd7a8';x.fillRect(a-1,b-8,3,3);x.fillStyle='#2457f5';x.fillRect(a-2,b-5,5,5);x.fillStyle='#1c1b18';
+  x.fillRect(a-2+(run?-1:1),b,2,3);x.fillRect(a+1+(run?1:-1),b,2,3);
+  x.fillStyle='#fff';x.fillRect(a+4,b-17,7,8);x.fillStyle='#d62828';x.fillRect(a+7,b-16,1,4);x.fillRect(a+7,b-11,1,1)}
+let T0=performance.now();
+function frame(now){
+  const s=((now-T0)/1000)%14; // smyčka 14 s: běžec dobíhá, vlak přijíždí
+  x.clearRect(0,0,W,H);ground();
+  const objs=[];trees.forEach(([i,j])=>objs.push([i+j,()=>tree(i,j)]));houses.forEach(([i,j,c])=>objs.push([i+j,()=>house(i,j,c)]));
+  objs.push([7+RAIL-2+.5,station]);objs.push([10+RAIL-1.2,()=>clockSign(now)]);
+  const tp=Math.min(1,s/9);objs.push([ROAD+N-.5-tp*(N-RAIL-1.2)+.6,()=>person(tp,Math.floor(now/140))]);
+  const pos=s<6?-2:Math.min(9.2,-2+(s-6)*2.4);objs.push([pos+RAIL+.2,()=>train(pos)]);
+  objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
+  // HUD: odpočet a stupeň tempa
+  const left=Math.max(0,192-Math.round(s/9*150));document.getElementById('hudT').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  const v=s<9?(7.8-s*.25):0,L=s<3?['KLUSEM','#e0a100']:s<9?['RYCHLOU CHŮZÍ','#5c9e2e']:['STIHNUTO ✓','#1f9d55'];
+  document.getElementById('hudV').textContent=v.toFixed(1).replace('.',',');const hl=document.getElementById('hudL');hl.textContent=L[0];hl.style.background=L[1];hl.style.color=L[0]==='KLUSEM'?'#1b1300':'#fff';
+  requestAnimationFrame(frame)}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){frame(T0+9500);}else requestAnimationFrame(frame);
+
+
 // videa přehrávat jen když jsou vidět (šetří data i baterii)
 const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(v.preload==='none')v.preload='auto';v.play().catch(()=>{})}else v.pause()}),{threshold:.25});
 document.querySelectorAll('video').forEach(v=>io.observe(v));

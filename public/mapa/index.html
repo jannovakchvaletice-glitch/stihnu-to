@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Stihnu to? – mapa provozu</title>
+<meta name="description" content="Pixelová herní mapa s živými polohami vlaků, autobusů a MHD. Zatím Kutná Hora.">
+<meta name="theme-color" content="#2c4a8c">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--win:#c6c3b8;--wL:#f3f1ea;--wD:#6f6c63;--wDD:#2f2d29;--px:"Press Start 2P",monospace;--tx:"Pixelify Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#2f5d1c;font:16px/1.4 var(--tx);color:#1c1b18;-webkit-user-select:none;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
+canvas#c.drag{cursor:grabbing}
+.win{background:var(--win);border:2px solid;border-color:var(--wL) var(--wDD) var(--wDD) var(--wL);box-shadow:inset -2px -2px 0 var(--wD),4px 4px 0 rgba(0,0,0,.35)}
+.tb{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,#2c4a8c,#4a6fb8);color:#fff;font:9px/1 var(--px);padding:7px 8px;margin:2px}
+.tb .x{margin-left:auto;background:var(--win);color:#1c1b18;border:2px solid;border-color:var(--wL) var(--wDD) var(--wDD) var(--wL);font:8px/1 var(--px);padding:2px 4px;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:9px/1.2 var(--px);text-decoration:none;color:#1c1b18;background:var(--win);padding:9px 10px;border:2px solid;border-color:var(--wL) var(--wDD) var(--wDD) var(--wL);box-shadow:inset -2px -2px 0 var(--wD);cursor:pointer;min-width:38px}
+.btn:active{border-color:var(--wDD) var(--wL) var(--wL) var(--wDD);box-shadow:inset 2px 2px 0 var(--wD)}
+.btn.go{background:#3fae4b;color:#fff;text-shadow:1px 1px 0 #1b5e22}
+.btn.on{background:#3fae4b;color:#fff}
+#top{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:5;max-width:min(560px,calc(100vw - 20px))}
+#top .bd{padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#top .cnt{font:8px/1.6 var(--px);display:flex;gap:10px;flex-wrap:wrap;margin-right:auto}
+#top .cnt i{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid #2f2d29;vertical-align:-2px}
+#note{font:8px/1.5 var(--px);padding:0 10px 8px;color:#4d4a42}
+#note b{color:#b3261e}
+#ctl{position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;display:flex;flex-direction:column;gap:6px}
+#info{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;width:min(340px,calc(100vw - 140px));display:none}
+#info .bd{padding:10px 12px}
+#info h3{font:11px/1.5 var(--px);margin:2px 0 6px;display:flex;align-items:center;gap:8px}
+#info .row{display:flex;justify-content:space-between;gap:10px;border-top:2px solid #a9a598;padding:4px 0;font-size:15px}
+#info .tag{font:8px/1 var(--px);color:#fff;padding:4px 5px;border:2px solid #2f2d29}
+#clock{font:9px/1 var(--px);padding:8px;border:2px solid;border-color:var(--wD) var(--wL) var(--wL) var(--wD);background:#1d2a14;color:#ffe45c}
+#attr{position:fixed;right:8px;top:calc(10px + env(safe-area-inset-top));z-index:4;font:11px/1.3 var(--tx);color:#fff;text-shadow:1px 1px 0 #000;text-align:right;max-width:46vw}
+#attr a{color:#fff}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:9;background:#2f5d1c;font:11px/1.6 var(--px);color:#fff;text-align:center}
+@media(max-width:600px){#top .cnt{font-size:7px}#attr{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">NAČÍTÁM MAPU…<br>▓▓▓░░░</div>
+
+<div id="top" class="win"><div class="tb">MAPA PROVOZU · KUTNÁ HORA<span class="x" id="hide" title="Skrýt">_</span></div>
+  <div class="bd">
+    <div class="cnt"><span><i style="background:#d8342b"></i>VLAKY <b id="nV">0</b></span><span><i style="background:#e8a400"></i>BUS <b id="nB">0</b></span><span><i style="background:#2f7de1"></i>MHD <b id="nM">0</b></span></div>
+    <span id="clock">--:--:--</span>
+    <a class="btn go" href="/game/">▶ HRÁT</a><a class="btn" href="/">DOMŮ</a>
+  </div>
+  <div id="note">ZATÍM JEN KUTNÁ HORA · POLOHY JSOU DOPOČTENÉ Z JÍZDNÍHO ŘÁDU A ZPOŽDĚNÍ</div>
+</div>
+
+<div id="ctl">
+  <button class="btn" id="zin" aria-label="Přiblížit">+</button>
+  <button class="btn" id="zout" aria-label="Oddálit">−</button>
+  <button class="btn" id="home" aria-label="Celá mapa">⌂</button>
+  <button class="btn on" id="fV" title="Vlaky">V</button>
+  <button class="btn on" id="fB" title="Autobusy">B</button>
+  <button class="btn on" id="fM" title="MHD">M</button>
+</div>
+
+<div id="info" class="win" role="dialog" aria-live="polite"><div class="tb"><span id="iT">SPOJ</span><span class="x" id="iX">×</span></div><div class="bd" id="iB"></div></div>
+
+<div id="attr">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a><br>Provoz: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const DEMO=new URLSearchParams(location.search).has('demo');
+const MPP=3; // metrů na herní pixel
+let BB,W0,H0,world,KX,KY;
+const toW=(lat,lon)=>[(lon-BB[1])*KX,(BB[2]-lat)*KY];
+
+/* ---------- dekódování polyline ---------- */
+function polyDec(s,pr){const f=10**(pr||5),pts=[];let i=0,la=0,lo=0;while(i<s.length){for(const k of[0,1]){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const v=r&1?~(r>>1):r>>1;if(k)lo+=v;else la+=v}pts.push([la/f,lo/f])}return pts}
+function decAny(x){ // mapová data: názvy oddělené – vybrat nejdelší platné dekódování (stejně jako v aplikaci)
+  try{const p=polyDec(x);if(p.every(q=>q[0]>40&&q[0]<60&&q[1]>5&&q[1]<30))return p}catch(e){}return null}
+
+/* ---------- vykreslení herního světa z dat OpenStreetMap ---------- */
+const PAL={base:'#5f8f37',L:'#86a85a',U:'#a7a27f',I:'#9a9282',G:'#6fa83f',F:'#2f5d1c',P:'#4f9a42',A:'#2f6fb8',w:'#2f6fb8',
+  M:'#8f8a7e',T:'#a39e91',R:'#b3ae9f',s:'#b3ae9f',kerb:'#4f4c45',rail:'#4a3420',rails:'#d6d6d6'};
+const ROOFS=['#b8452f','#c75b39','#a63d2a','#c75b39','#9a4a2a','#b8452f','#c79a39','#7d6a5a'],BIG='#8d8a84';
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+async function buildWorld(){
+  const j=await (await fetch('/app/mapa-kh.json')).json();BB=j.bbox;const lat0=(BB[0]+BB[2])/2;
+  KX=Math.cos(lat0*Math.PI/180)*111320/MPP;KY=111320/MPP;W0=Math.round((BB[3]-BB[1])*KX);H0=Math.round((BB[2]-BB[0])*KY);
+  world=document.createElement('canvas');world.width=W0;world.height=H0;const g=world.getContext('2d');
+  g.fillStyle=PAL.base;g.fillRect(0,0,W0,H0);
+  const L=k=>(j.l[k]||[]).map(decAny).filter(Boolean).map(p=>p.map(q=>toW(q[0],q[1])));
+  const poly=(arr,c)=>{g.fillStyle=c;for(const p of arr){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fill()}};
+  const line=(arr,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='square';g.lineJoin='miter';for(const p of arr){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}};
+  for(const k of['L','U','I','G','P','F','A'])poly(L(k),PAL[k]);
+  line(L('w'),PAL.w,3);
+  // silnice s obrubou
+  const M=L('M'),T=L('T'),R=L('R'),S=L('s');
+  line(M,PAL.kerb,5);line(T,PAL.kerb,4);line(R,PAL.kerb,3);
+  line(S,PAL.s,1);line(R,PAL.R,2);line(T,PAL.T,3);line(M,PAL.M,4);
+  // budovy: střechy s obrysem
+  const B=(j.l.b||[]);B.forEach((x,i)=>{const p=decAny(x);if(!p)return;const q=p.map(v=>toW(v[0],v[1]));let ar=0;for(let n=0,m=q.length-1;n<q.length;m=n++)ar+=(q[m][0]+q[n][0])*(q[m][1]-q[n][1]);g.fillStyle=Math.abs(ar)/2>350?BIG:ROOFS[hash(x)%ROOFS.length];g.beginPath();q.forEach((v,n)=>n?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fill()});
+  // železnice: štěrk, pražce a kolejnice
+  const RL=L('r');line(RL,'#6b5b4a',5);line(RL,PAL.rail,3);line(RL,PAL.rails,1);
+  quantize(g);
+  // stromy v lesích a parcích, stíny budov – pixelové detaily
+  const id=g.getImageData(0,0,W0,H0),d=id.data;let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const px=(x,y,c)=>{if(x<0||y<0||x>=W0||y>=H0)return;const o=(y*W0+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2]};
+  const at=(x,y)=>{const o=(y*W0+x)*4;return d[o]+','+d[o+1]+','+d[o+2]};
+  const fC=hex(PAL.F),pC=hex(PAL.P),gC=hex(PAL.base),fs=fC.join(','),ps=pC.join(','),gs=gC.join(',');
+  for(let n=0;n<W0*H0/14;n++){const x=Math.floor(rnd()*W0),y=Math.floor(rnd()*H0),c=at(x,y);
+    if(c===fs){px(x,y,[66,122,40]);px(x+1,y,[66,122,40]);px(x,y-1,[90,150,52]);px(x,y+1,[30,58,18])}
+    else if(c===ps&&rnd()<.35){px(x,y,[44,100,30]);px(x,y-1,[70,130,44])}
+    else if(c===gs&&rnd()<.012){px(x,y,[44,100,30]);px(x+1,y,[44,100,30]);px(x,y-1,[70,130,44]);px(x,y+1,[90,60,30])}}
+  g.putImageData(id,0,0);
+  // nádraží
+  for(const [n,lat,lon] of (j.st||[])){const [x,y]=toW(lat,lon);station(g,Math.round(x),Math.round(y),n)}
+  STATIONS=(j.st||[]).map(([n,lat,lon])=>({n,p:toW(lat,lon)}));
+  RAILS=RL;ROADS={M,T,R};}
+let STATIONS=[],RAILS=[],ROADS={};
+function hex(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function quantize(g){ // vyhladit hrany do palety → ostré pixely
+  const pal=[...new Set([...Object.values(PAL),...ROOFS,BIG,'#6b5b4a'])].map(hex);const id=g.getImageData(0,0,W0,H0),d=id.data,cache=new Map();
+  for(let o=0;o<d.length;o+=4){const k=(d[o]<<16)|(d[o+1]<<8)|d[o+2];let c=cache.get(k);
+    if(!c){let bd=1e9;for(const p of pal){const e=(p[0]-d[o])**2+(p[1]-d[o+1])**2+(p[2]-d[o+2])**2;if(e<bd){bd=e;c=p}}cache.set(k,c)}
+    d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}
+  g.putImageData(id,0,0)}
+function station(g,x,y,n){ // malé pixelové nádraží
+  g.fillStyle='#2f2d29';g.fillRect(x-9,y-8,18,9);g.fillStyle='#e3d6b6';g.fillRect(x-8,y-7,16,7);
+  g.fillStyle='#9c2f22';g.fillRect(x-10,y-10,20,3);g.fillStyle='#1d2a3a';for(let i=-6;i<=4;i+=4)g.fillRect(x+i,y-5,2,3);
+  g.fillStyle='#bdb6a2';g.fillRect(x-12,y+1,24,2)}
+
+/* ---------- vozidla ---------- */
+const KIND={V:{c:'#d8342b',n:'Vlak'},B:{c:'#e8a400',n:'Autobus'},M:{c:'#2f7de1',n:'MHD'}};
+const town=n=>String(n||'').split(/,|-| u /)[0].trim().toLowerCase();
+function kindOf(mode,from,to){mode=String(mode||'');if(/RAIL|SUBURBAN|LONG_DISTANCE|HIGHSPEED/.test(mode))return'V';
+  if(/TRAM|TROLLEY|SUBWAY|METRO|FUNICULAR|CABLE/.test(mode))return'M';return town(from)&&town(from)===town(to)?'M':'B'}
+const SPR=new Map();
+function sprite(k,dir){ // 16 směrů, předkreslené a „zpixelované“
+  const key=k+dir;if(SPR.has(key))return SPR.get(key);const S=40,cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d');
+  g.translate(S/2,S/2);g.rotate(dir*Math.PI/8);
+  const body=(x,w,h,c,d)=>{g.fillStyle='#1c1b18';g.fillRect(x-1,-h/2-1,w+2,h+2);g.fillStyle=c;g.fillRect(x,-h/2,w,h);g.fillStyle=d;g.fillRect(x,h/2-1,w,1)};
+  if(k==='V'){body(4,8,5,'#d8342b','#8f1f18');g.fillStyle='#bfe3ff';g.fillRect(10,-2,2,4);body(-5,8,5,'#efe6cf','#a79c80');body(-14,8,5,'#efe6cf','#a79c80');g.fillStyle='#3b6fa8';g.fillRect(-13,-1,6,2);g.fillRect(-4,-1,6,2)}
+  else if(k==='B'){body(-6,13,6,'#e8a400','#a37500');g.fillStyle='#bfe3ff';g.fillRect(4,-2,2,4);g.fillRect(-4,-3,7,1);g.fillRect(-4,2,7,1)}
+  else{body(-6,12,6,'#2f7de1','#1b4f96');g.fillStyle='#fff';g.fillRect(-4,-3,8,1);g.fillRect(-4,2,8,1);g.fillStyle='#bfe3ff';g.fillRect(4,-2,2,4)}
+  const id=g.getImageData(0,0,S,S),d=id.data;for(let o=3;o<d.length;o+=4)d[o]=d[o]>110?255:0;g.putImageData(id,0,0);
+  SPR.set(key,cv);return cv}
+function mkRoute(c){const cum=[0];for(let i=1;i<c.length;i++)cum.push(cum[i-1]+Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]));return{c,cum,total:cum[cum.length-1]}}
+function along(r,d){d=Math.max(0,Math.min(r.total,d));let i=1;while(i<r.cum.length-1&&r.cum[i]<d)i++;const a=r.c[i-1],b=r.c[i],seg=r.cum[i]-r.cum[i-1]||1,t=(d-r.cum[i-1])/seg;
+  return{x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,ang:Math.atan2(b[1]-a[1],b[0]-a[0])}}
+let VEH=[],live=!DEMO,lastLoad=0;
+const isoD=(a,b)=>a&&b?Math.round((Date.parse(a)-Date.parse(b))/60000):null;
+const lineOf=t=>{const n=String(t.routeShortName||t.displayName||'').trim();return n.length>9?n.split(/\s+/)[0]:n};
+async function loadLive(){
+  const s=new Date(Date.now()-60000),e=new Date(Date.now()+300000);
+  const url='https://api.transitous.org/api/v5/map/trips?zoom=14&min='+BB[0]+','+BB[1]+'&max='+BB[2]+','+BB[3]+'&startTime='+s.toISOString()+'&endTime='+e.toISOString();
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  const seen=new Map();
+  for(const x of j){const t=x.trips&&x.trips[0];if(!t)continue;const pts=polyDec(x.polyline,5).map(q=>toW(q[0],q[1]));if(pts.length<2)continue;
+    const v={id:t.tripId,line:lineOf(t),full:t.displayName||'',k:kindOf(x.mode,x.from&&x.from.name,x.to&&x.to.name),dep:Date.parse(x.departure),arr:Date.parse(x.arrival),
+      delay:isoD(x.departure,x.scheduledDeparture),rt:!!x.realTime,from:x.from&&x.from.name,to:x.to&&x.to.name,head:t.headsign||'',r:mkRoute(pts)};
+    // stejný spoj z více datových sad → jen jeden (podle linky a polohy)
+    const key=v.line+'|'+Math.round(v.dep/60000);if(seen.has(key))continue;seen.set(key,1);VEH.push(v)}
+  const now=Date.now();VEH=VEH.filter(v=>v.arr>now-30000).filter((v,i,a)=>a.findIndex(w=>w.id===v.id&&w.dep===v.dep)===i)}
+function demoVeh(){ // smyšlený provoz po skutečných kolejích a silnicích
+  const runs=c=>{const o=[];let cur=[];for(const q of c){if(q[0]>40&&q[1]>40&&q[0]<W0-40&&q[1]<H0-40)cur.push(q);else{if(cur.length>1)o.push(cur);cur=[]}}if(cur.length>1)o.push(cur);return o};
+  const out=[],now=Date.now(),pick=(arr,n)=>{const rs=arr.flatMap(runs).map(c=>mkRoute(c)).filter(r=>r.total>150).sort((a,b)=>b.total-a.total),res=[];
+    for(const r of rs){if(res.length>=n)break;const m=along(r,r.total/2);if(res.every(o=>{const k=along(o,o.total/2);return Math.hypot(k.x-m.x,k.y-m.y)>90}))res.push(r)}return res};
+  const rails=pick(RAILS,6),bus=pick(ROADS.M||[],5),mhd=pick([...(ROADS.T||[]),...(ROADS.R||[])],6);
+  const add=(r,k,i,line,sp)=>out.push({id:'d'+k+i,line,k,demo:true,r,sp,ph:i*0.37,delay:[0,0,1,0,3,0][i%6],to:['Kolín','Čáslav','Praha hl.n.','Kutná Hora město','Sedlec','Vrchlice'][i%6]});
+  rails.forEach((r,i)=>add(r,'V',i,['R9','S20','Sp','S28','Os','R9'][i],18));bus.forEach((r,i)=>add(r,'B',i,String(381+i*7),9));mhd.forEach((r,i)=>add(r,'M',i,String(801+i),6));
+  return out}
+async function refresh(){
+  if(!live){if(!VEH.length)VEH=demoVeh();return}
+  try{await loadLive();lastLoad=Date.now();$('note').innerHTML='ZATÍM JEN KUTNÁ HORA · POLOHY JSOU DOPOČTENÉ Z JÍZDNÍHO ŘÁDU A ZPOŽDĚNÍ'}
+  catch(e){live=false;VEH=demoVeh();$('note').innerHTML='<b>UKÁZKA</b> · ŽIVÁ DATA SE NEPODAŘILO NAČÍST – JEZDÍ SMYŠLENÝ PROVOZ'}}
+function posOf(v,now){
+  if(v.demo){const L=v.r.total,d=((now/1000*v.sp/MPP*0.4+v.ph*L)%(2*L)),back=d>L,dd=back?2*L-d:d,p=along(v.r,dd);if(back)p.ang+=Math.PI;return p}
+  if(now>v.arr+20000)return null;const f=Math.max(0,Math.min(1,(now-v.dep)/Math.max(1,v.arr-v.dep)));return along(v.r,f*v.r.total)}
+
+/* ---------- kamera a vykreslení ---------- */
+const cv=$('c'),ctx=cv.getContext('2d');let DPR=1,cam={x:0,y:0,s:2},filt={V:true,B:true,M:true},sel=null,drawn=[];
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);cv.width=innerWidth*DPR;cv.height=innerHeight*DPR}
+function clampCam(){const vw=cv.width/(cam.s*DPR),vh=cv.height/(cam.s*DPR);cam.x=Math.max(-vw*.3,Math.min(W0-vw*.7,cam.x));cam.y=Math.max(-vh*.3,Math.min(H0-vh*.7,cam.y))}
+function center(x,y){cam.x=x-cv.width/(2*cam.s*DPR);cam.y=y-cv.height/(2*cam.s*DPR);clampCam()}
+function zoom(f,sx,sy){const ns=Math.max(1,Math.min(6,cam.s*f));if(ns===cam.s)return;sx=sx??cv.width/2/DPR;sy=sy??cv.height/2/DPR;
+  const wx=cam.x+sx/cam.s,wy=cam.y+sy/cam.s;cam.s=ns;cam.x=wx-sx/cam.s;cam.y=wy-sy/cam.s;clampCam()}
+function frame(){
+  const now=Date.now(),S=cam.s*DPR;ctx.imageSmoothingEnabled=false;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#2f5d1c';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(S,0,0,S,-Math.round(cam.x*S),-Math.round(cam.y*S));ctx.drawImage(world,0,0);
+  const cnt={V:0,B:0,M:0};drawn=[];
+  for(const v of VEH){const p=posOf(v,now);if(!p)continue;cnt[v.k]++;if(!filt[v.k])continue;
+    const dir=((Math.round(p.ang/(Math.PI/8))%16)+16)%16,sp=sprite(v.k,dir);ctx.drawImage(sp,Math.round(p.x-20),Math.round(p.y-20));drawn.push({v,x:p.x,y:p.y})}
+  // popisky (v obrazovkových pixelech, ostré písmo)
+  ctx.setTransform(1,0,0,1,0,0);ctx.font=(7*DPR)+'px "Press Start 2P",monospace';ctx.textBaseline='bottom';
+  if(cam.s>=1.5)for(const st of STATIONS){const [sx,sy]=scr(st.p[0],st.p[1]-12);tag(st.n.replace(/^Kutná Hora[ -]?/,'').replace(/^hlavní nádraží$/,'hl. nádraží')||st.n,sx,sy,'#1d2a14','#fff')}
+  for(const d of drawn){if(cam.s<2.5&&d.v!==sel)continue;const [sx,sy]=scr(d.x,d.y-11);tag(d.v.line,sx,sy,KIND[d.v.k].c,'#fff')}
+  if(sel){const d=drawn.find(z=>z.v===sel);if(d){const [sx,sy]=scr(d.x,d.y);ctx.strokeStyle='#fff';ctx.lineWidth=2*DPR;const r=(14+Math.sin(now/150)*2)*DPR;ctx.strokeRect(sx-r,sy-r,2*r,2*r)}}
+  $('nV').textContent=cnt.V;$('nB').textContent=cnt.B;$('nM').textContent=cnt.M;
+  const t=new Date();$('clock').textContent=[t.getHours(),t.getMinutes(),t.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+  if(sel)infoUpd();requestAnimationFrame(frame)}
+const scr=(x,y)=>[(x-cam.x)*cam.s*DPR,(y-cam.y)*cam.s*DPR];
+function tag(t,x,y,bg,fg){const w=ctx.measureText(t).width+6*DPR,h=11*DPR;x=Math.round(x-w/2);y=Math.round(y);ctx.fillStyle='#1c1b18';ctx.fillRect(x-DPR,y-h-DPR,w+2*DPR,h+2*DPR);ctx.fillStyle=bg;ctx.fillRect(x,y-h,w,h);ctx.fillStyle=fg;ctx.fillText(t,x+3*DPR,y-2*DPR)}
+
+/* ---------- detail vozidla ---------- */
+const hm=ms=>{const d=new Date(ms);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+function infoUpd(){const v=sel,K=KIND[v.k];
+  $('iT').textContent=K.n.toUpperCase()+' '+v.line;
+  $('iB').innerHTML='<h3><span class="tag" style="background:'+K.c+'">'+K.n.toUpperCase()+'</span>'+esc(v.line)+'</h3>'+
+    (v.head||v.to?'<div class="row"><span>Směr</span><b>'+esc(v.head||v.to)+'</b></div>':'')+
+    (v.demo?'':'<div class="row"><span>Úsek</span><b>'+esc(v.from||'')+' → '+esc(v.to||'')+'</b></div><div class="row"><span>Odjezd / příjezd</span><b>'+hm(v.dep)+' / '+hm(v.arr)+'</b></div>')+
+    '<div class="row"><span>Zpoždění</span><b style="color:'+(v.delay>0?'#b3261e':'#1f6b2a')+'">'+(v.delay==null?'neznámé':v.delay>0?'+'+v.delay+' min':'včas')+'</b></div>'+
+    (v.demo?'<div class="row"><span>Pozor</span><b>smyšlený spoj (ukázka)</b></div>':'')}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function pick(sx,sy){let best=null,bd=22*DPR;for(const d of drawn){const [x,y]=scr(d.x,d.y),e=Math.hypot(x-sx*DPR,y-sy*DPR);if(e<bd){bd=e;best=d.v}}
+  sel=best;$('info').style.display=sel?'block':'none';if(sel)infoUpd()}
+$('iX').onclick=()=>{sel=null;$('info').style.display='none'};
+
+/* ---------- ovládání: tažení, kolečko, dva prsty ---------- */
+const ptr=new Map();let moved=0,pinch0=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;cv.classList.add('drag');if(ptr.size===2){const [a,b]=[...ptr.values()];pinch0={d:Math.hypot(a.x-b.x,a.y-b.y),s:cam.s}}});
+cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptr.size===2&&pinch0){const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoom(pinch0.s*d/pinch0.d/cam.s,(a.x+b.x)/2,(a.y+b.y)/2);return}
+  moved+=Math.abs(dx)+Math.abs(dy);cam.x-=dx/cam.s;cam.y-=dy/cam.s;clampCam()});
+const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch0=null;if(!ptr.size){cv.classList.remove('drag');if(moved<6)pick(e.clientX,e.clientY)}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.25:0.8,e.clientX,e.clientY)},{passive:false});
+$('zin').onclick=()=>zoom(1.5);$('zout').onclick=()=>zoom(1/1.5);
+$('home').onclick=()=>{cam.s=Math.max(1,Math.min(cv.width/DPR/W0,cv.height/DPR/H0)*1.05);center(W0/2,H0/2)};
+for(const k of['V','B','M'])$('f'+k).onclick=e=>{filt[k]=!filt[k];e.currentTarget.classList.toggle('on',filt[k])};
+$('hide').onclick=()=>{const n=$('note'),b=$('top').querySelector('.bd');const h=b.style.display!=='none';b.style.display=n.style.display=h?'none':''};
+addEventListener('resize',()=>{resize();clampCam()});
+
+(async()=>{resize();try{await buildWorld()}catch(e){$('load').innerHTML='MAPU SE NEPODAŘILO NAČÍST<br>'+esc(e.message||e);return}
+  const hb=STATIONS.find(s=>/hlavní/.test(s.n));cam.s=innerWidth<700?2:3;center(...(hb?[hb.p[0]-120,hb.p[1]+40]:[W0/2,H0/2]));
+  await refresh();$('load').remove();requestAnimationFrame(frame);setInterval(refresh,30000)})();
+</script>
+</body>
+</html>
