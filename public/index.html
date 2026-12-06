@@ -736,6 +736,10 @@ li.sel{background:#0b6bcb22}
 .cform .sw{flex:0 0 46px;padding:0;font-size:20px}
 .conns li.cn{display:grid;grid-template-columns:58px 1fr;grid-template-rows:auto auto;column-gap:10px;row-gap:4px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;border-left:6px solid var(--pc,#999)}
 .conns li.cn.gone{opacity:.45}
+.cn .boost{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:7px 9px;margin-top:2px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);border:1px solid color-mix(in srgb,var(--acc) 32%,transparent);cursor:pointer}
+.cn .boost:active{background:color-mix(in srgb,var(--acc) 18%,transparent)}.cn .boost .bz{font-weight:800;color:var(--acc)}.cn .boost .bm{flex-basis:100%;color:var(--mute)}
+.cn .boost.wait,.cn .boost.no{background:none;border:0;padding:0;color:var(--mute);cursor:default}
+.conns li.cn.bsel .boost[data-b]{outline:2px solid var(--acc)}
 .cn .t{grid-row:1/3;align-self:center}
 .cn .top{display:flex;gap:8px;align-items:center;font-size:15px}
 .cn .sub2{font-size:13px;color:var(--mute)}
@@ -1140,6 +1144,8 @@ const D_LINES=[
   ['S28',2,52,[['Kutná Hora, hlavní nádraží',0,'KHH1'],['Kutná Hora, Sedlec',4,'KHS1'],['Kutná Hora, město',8,'KHM1']],'Kutná Hora město',[0,0,0,1,0]],
   ['801',3,5,[['Kutná Hora, Palackého náměstí',0,'KHP1'],['Kutná Hora, hlavní nádraží',13,'KHH1']],'Kutná Hora, hlavní nádraží',[0,1,0,0,2]],
   ['801',3,35,[['Kutná Hora, Palackého náměstí',0,'KHP1'],['Kutná Hora, hlavní nádraží',13,'KHH1']],'Kutná Hora, hlavní nádraží',[0,0,3,0,0]],
+  ['801',3,27,[['Kutná Hora, Palackého náměstí',0,'KHP1'],['Kutná Hora, hlavní nádraží',13,'KHH1']],'Kutná Hora, hlavní nádraží',[1,0,0,2,0]],
+  ['801',3,50,[['Kutná Hora, Palackého náměstí',0,'KHP1'],['Kutná Hora, hlavní nádraží',13,'KHH1']],'Kutná Hora, hlavní nádraží',[0,2,0,0,1]],
   ['801',3,20,[['Kutná Hora, hlavní nádraží',0,'KHB1'],['Kutná Hora, Palackého náměstí',14,'KHP1']],'Kutná Hora, Palackého náměstí',[0,0,1,0,0]],
   ['381',3,47,[['Kutná Hora, hlavní nádraží',0,'KHB1'],['Praha hlavní nádraží',75,'PHA5']],'Praha, Háje',[2,0,0,4,0]]];
 const D_ALLP=D_STOPS.flatMap(s=>s.p.map(p=>({...p,name:s.name})));
@@ -1430,6 +1436,10 @@ async function apiPlan(from,to,cursor){
   if(DEMO){await sleep(300);return demoPlan(from,to)}
   const j=await tr('v5/plan?fromPlace='+from.lat+','+from.lon+'&toPlace='+to.lat+','+to.lon+'&numItineraries=8&maxPreTransitTime=420&language=cs'+(cursor?'&pageCursor='+encodeURIComponent(cursor):''));
   return{its:(j.itineraries||[]).map(normIt).filter(x=>x&&!x.cancel),next:j.nextPageCursor||null}}
+async function apiPlanBy(from,to,arrMs){ // spojení, které dojede nejpozději v arrMs (pro urychlení MHD)
+  if(DEMO){await sleep(250);return demoPlan(from,to).its.map(x=>({...x,end:x.arr}))}
+  const j=await tr('v5/plan?fromPlace='+from.lat+','+from.lon+'&toPlace='+to.lat+','+to.lon+'&time='+encodeURIComponent(new Date(arrMs).toISOString())+'&arriveBy=true&numItineraries=5&maxPreTransitTime=900&language=cs');
+  return(j.itineraries||[]).map(it=>{const n=normIt(it);if(n)n.end=Date.parse(it.endTime);return n}).filter(x=>x&&!x.cancel)}
 function mkLeg(st,coords){ // zastávky promítnuté na trasu vlaku – pro přesnou polohu mezi stanicemi
   const g=mkRoute(coords);let from=0;
   for(const s of st){let best=1e12,bi=from;for(let i=from;i<g.coords.length;i++){const d=hav(s.p,g.coords[i]);if(d<best){best=d;bi=i}}s.cum=g.cum[bi];from=bi}
@@ -1629,8 +1639,8 @@ async function findConns(more){
     // spojení se stejným prvním spojem (liší se jen dojezdem v cíli) sloučit – nechat to s dřívějším příjezdem
     const all=[...(more?S.conn.its:[]),...r.its].sort((a,b)=>a.arr-b.arr),its=[];
     for(const x of all){if(!its.some(y=>y.line===x.line&&Math.abs(y.sched-x.sched)<=120000))its.push(x)}its.sort((a,b)=>a.dep-b.dep);
-    S.conn={from,to,its,next:r.next,routes:more?S.conn.routes:{}};
-    store.set('conn',{from:fromTxt?from.name:'',to:toTxt});drawConnMap(from);await connRoutes();renderConns()}
+    S.conn={from,to,its,next:r.next,routes:more?S.conn.routes:{},boost:more?S.conn.boost:{}};
+    store.set('conn',{from:fromTxt?from.name:'',to:toTxt});drawConnMap(from);await connRoutes();renderConns();connBoosts()}
   catch(e){setConnMsg('Spoje se nepodařilo načíst ('+esc(e.message||e)+').')}}
 $('cf').addEventListener('submit',e=>{e.preventDefault();document.activeElement.blur();findConns()});
 $('cTo').addEventListener('input',()=>{S.toPick=null});
@@ -1640,7 +1650,7 @@ async function connRoutes(){ // pěší trasy ke stanicím, ze kterých spoje je
   for(const st of ids){if(!S.conn.routes[st.id])S.conn.routes[st.id]=await getRoute(S.here.slice(),[st.lat,st.lon])}
   const first=S.conn.its[0];const rt=first&&S.conn.routes[first.from.id];
   if(rt&&S.mode==='spojeni'){if(pvLine)pvLine.remove();pvLine=L.polyline(rt.coords,{color:'#0b6bcb',weight:5,opacity:.7}).addTo(smap);fitHome(pvLine.getBounds(),16)}}
-async function connRoute(){if(S.conn){S.conn.routes={};await connRoutes();renderConns()}}
+async function connRoute(){if(S.conn){S.conn.routes={};S.conn.boost={};await connRoutes();renderConns();connBoosts()}}
 function drawConnMap(st){
   if(dMk){dMk.remove();dMk=null}if(!st)return;
   if(fromMk)fromMk.setLatLng([st.lat,st.lon]);else fromMk=pin([st.lat,st.lon]).addTo(smap);
@@ -1649,11 +1659,42 @@ const CL=[{t:'V klidu chůzí',c:'#1f9d55'},{t:'Rychlou chůzí',c:'#5c9e2e'},{t
 function classify(dist,tLeft){const vw=vW(),vr=vR();if(tLeft<=0)return{c:5};const need=dist/tLeft*3.6;
   const c=need<=vw?0:need<=Math.max(vw*1.3,6.5)?1:need<=(vw+vr)/2+.5?2:need<=vr?3:need<=vr*1.35?4:5;return{c,need,slack:tLeft-dist/(vw/3.6)}}
 const onlyDirect=()=>store.get('direct',false);
+/* ---- URYCHLENÍ TRASY: spoj z B, na který pěšky nedojdu → MHD od mé polohy (A) na B ---- */
+const boostOn=()=>store.get('boost',true),BOOST_GAP=60000; // min. čas na přestup z MHD na spoj
+const cKey=x=>x.trip+'|'+x.sched;
+function walkClass(st,dep){const rt=S.here&&S.conn&&S.conn.routes[st.id];if(!rt)return null;const d=remain(rt,S.here,[st.lat,st.lon]).rem;return classify(d,(dep-Date.now())/1000-num('res2',1)*60)}
+async function connBoosts(){
+  if(!boostOn()||!S.conn||!S.here||S.conn.boosting)return;const c0=S.conn;c0.boosting=true;
+  try{let n=0;const now=Date.now();
+    for(const x of c0.its){if(n>=3||S.conn!==c0)break;const key=cKey(x);if(key in c0.boost||x.dep<now+3*60000||(onlyDirect()&&x.transfers))continue;
+      const k=walkClass(x.from,x.dep);if(!k||k.c<3)continue; // chůzí to jde – MHD netřeba; od „Během“ výš nabídnout pohodlnější cestu
+      n++;c0.boost[key]=null;renderConns();
+      let best=null;
+      try{const list=(await apiPlanBy({lat:S.here[0],lon:S.here[1]},x.from,x.dep-BOOST_GAP))
+          .filter(b=>b.end<=x.dep-BOOST_GAP+30000&&b.dep>Date.now()+30000&&b.trip!==x.trip&&hav([b.from.lat,b.from.lon],[x.from.lat,x.from.lon])>300);
+        const seen=new Set(),cand=[];for(const b of list){const kk=b.line+'|'+b.sched;if(!seen.has(kk)){seen.add(kk);cand.push(b)}}
+        for(const b of cand.slice(0,4)){if(!c0.routes[b.from.id])c0.routes[b.from.id]=await getRoute(S.here.slice(),[b.from.lat,b.from.lon])}
+        const sc=cand.map(b=>({b,k:walkClass(b.from,b.dep)})).filter(o=>o.k&&o.k.c<Math.min(5,k.c)); // jen když je to lepší než jít pěšky
+        // nejpohodlnější: nejnižší nutné tempo, pak méně přestupů, pak pozdější odjezd (víc času)
+        sc.sort((a,b)=>a.k.c-b.k.c||a.b.transfers-b.b.transfers||b.b.dep-a.b.dep);best=sc[0]?sc[0].b:false}
+      catch(e){best=false}
+      c0.boost[key]=best;if(S.conn===c0)renderConns()}}
+  finally{c0.boosting=false}}
+function boostHtml(x){
+  if(!boostOn()||!S.conn.boost||!(cKey(x) in S.conn.boost))return'';const b=S.conn.boost[cKey(x)];
+  if(b===null)return'<div class="boost wait">⚡ Hledám MHD na '+esc(x.from.name)+'…</div>';
+  if(!b)return'<div class="boost no">MHD na '+esc(x.from.name)+' včas nedojede.</div>';
+  const k=walkClass(b.from,b.dep);if(!k||k.c===5)return'<div class="boost no">MHD na '+esc(x.from.name)+' už nestihnete.</div>';
+  const C=CL[k.c],rez=Math.round((x.dep-b.end)/60000);
+  return'<div class="boost" data-b="1"><span class="bz">⚡ Urychlit MHD</span>'+b.chain.map((c,i)=>badge(c,(b.modes||[])[i])).join('<span class="ar">→</span>')+
+    '<b>'+hhmm(b.dep)+(b.delay>0?' <small>+'+b.delay+'</small>':'')+'</b><span>ze zastávky '+esc(b.from.name)+'</span>'+
+    '<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span>'+
+    '<span class="bm">na '+esc(x.from.name)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+'</span></div>'}
 function renderConns(){
   if(S.mode!=='spojeni'||!S.conn)return;const ul=$('conns');ul.classList.remove('hidden');
   const now=Date.now(),res=num('res2',1)*60;
   const rows=S.conn.its.filter(x=>x.dep>now-60000&&(!onlyDirect()||x.transfers===0));
-  let h='<li class="hd"><span style="flex:1">'+esc(S.conn.from.name)+' → '+esc(S.conn.to.name)+'</span><button data-act="direct"'+(onlyDirect()?' class="pri"':'')+'>Jen přímé</button><button data-act="reload">Obnovit</button></li>';
+  let h='<li class="hd"><span style="flex:1">'+esc(S.conn.from.name)+' → '+esc(S.conn.to.name)+'</span><button data-act="direct"'+(onlyDirect()?' class="pri"':'')+'>Jen přímé</button><button data-act="boost"'+(boostOn()?' class="pri"':'')+' title="Když spoj pěšky nestihnete, najít MHD na výchozí stanici">⚡ MHD</button><button data-act="reload">Obnovit</button></li>';
   if(!rows.length)h+='<li class="hd">Žádné spoje k zobrazení'+(onlyDirect()?' (zkuste vypnout „Jen přímé“)':'')+'.</li>';
   h+=rows.slice(0,20).map(x=>{const rt=S.here&&S.conn.routes[x.from.id],dist=rt?remain(rt,S.here,[x.from.lat,x.from.lon]).rem:null;
     const k=dist==null?null:classify(dist,(x.dep-now)/1000-res),C=k?CL[k.c]:null,sel=S.pick&&S.pick.trip===x.trip;
@@ -1661,20 +1702,23 @@ function renderConns(){
     let extra='';if(k&&k.c===0&&k.slack>60)extra=' · vyraz nejpozději '+hhmm(now+k.slack*1000);else if(k&&k.c>0&&k.c<5)extra=' · '+fmtV(k.need);
     const chain=x.chain.map((c,i)=>badge(c,(x.modes||[])[i])).join('<span class="ar">→</span>');
     const otherSt=norm(x.from.name)!==norm(S.conn.from.name)?' · ze zastávky '+x.from.name:'';
-    return '<li class="cn'+(k&&k.c===5?' gone':'')+(sel?' sel':'')+'" data-t="'+esc(x.trip)+'" data-s="'+x.sched+'" style="--pc:'+(C?C.c:'#999')+'">'+
+    const bh=boostHtml(x),bsel=!!(S.pick&&S.pick.then&&S.pick.then.line===x.line&&S.pick.then.dep===x.dep);
+    return '<li class="cn'+(k&&k.c===5&&!bh.includes('data-b')?' gone':'')+(sel&&!bsel?' sel':'')+(bsel?' bsel':'')+'" data-t="'+esc(x.trip)+'" data-s="'+x.sched+'" style="--pc:'+(C?C.c:'#999')+'">'+
       '<span class="t">'+hhmm(x.dep)+(x.delay>0?'<small>+'+x.delay+'</small>':'')+'</span>'+
       '<div class="top">'+chain+'<span class="hs">'+esc(x.transfers?'':x.head||'')+'</span></div>'+
       '<div class="sub2">'+pill+'<span>příjezd '+hhmm(x.arr)+(x.arrDelay>0?' (+'+x.arrDelay+')':'')+' · '+fmtDur(x.arr-x.dep)+' · '+(x.transfers?x.transfers+' '+pl(x.transfers,'přestup','přestupy','přestupů')+' ('+esc(x.xfer.join(', '))+')':'přímý')+
-      (x.track?' · nást. '+esc(x.track):'')+esc(extra+otherSt)+'</span></div></li>'}).join('');
+      (x.track?' · nást. '+esc(x.track):'')+esc(extra+otherSt)+'</span></div>'+bh+'</li>'}).join('');
   if(S.conn.next)h+='<li class="hd"><button data-act="more" style="width:100%">Další spoje</button></li>';
   h+='<li class="hd">Data: Transitous (CIS JŘ, PID a další otevřená data). Zpoždění jen u dopravců, kteří je poskytují.</li>';
   ul.innerHTML=h;goLabel()}
 const fmtDur=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
 $('conns').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
-  if(b){const a=b.dataset.act;if(a==='direct'){store.set('direct',!onlyDirect());renderConns()}else if(a==='reload')findConns();else if(a==='more')findConns(true);return}
+  if(b){const a=b.dataset.act;if(a==='direct'){store.set('direct',!onlyDirect());renderConns();connBoosts()}else if(a==='boost'){store.set('boost',!boostOn());renderConns();connBoosts()}else if(a==='reload')findConns();else if(a==='more')findConns(true);return}
   const li=e.target.closest('li.cn');if(!li||!S.conn)return;const x=S.conn.its.find(y=>y.trip===li.dataset.t&&String(y.sched)===li.dataset.s);if(!x)return;
+  if(e.target.closest('[data-b]')){const b=S.conn.boost[cKey(x)];if(!b||b.dep<Date.now()-30000)return;
+    setPick(b,b.from,{arr:b.end,toName:x.from.name,chain:b.chain,then:{line:x.line,dep:x.dep,to:S.conn.to.name,track:x.track}});renderConns();begin(false);return}
   if(x.dep<Date.now()-30000)return;setPick(x,x.from,{arr:x.arr,toName:S.conn.to.name,chain:x.chain});renderConns();begin(false)});
-setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni')renderConns();else if(S.mode==='spoj'&&depData&&depData.deps)renderBoard()},5000);
+setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'&&depData&&depData.deps)renderBoard()},5000);
 
 async function refreshTrip(){
   if(!S.pick)return;S.pickT=Date.now();
@@ -1709,7 +1753,7 @@ function initRmap(){if(rmap)return;rmap=L.map('rmap',{zoomControl:false,preferCa
 function drawRoute(){if(!rmap||!S.route)return;if(rLine)rLine.remove();rLine=L.polyline(S.route.coords,{color:'#0b6bcb',weight:5,opacity:.8,dashArray:S.route.real?null:'8 8'}).addTo(rmap);rmap.fitBounds(rLine.getBounds(),{padding:[24,24]})}
 async function reroute(from){S.routing=true;S.lastRoute=Date.now();S.route=await getRoute(from,[S.dest.lat,S.dest.lon]);S.routing=false;drawRoute()}
 function subLine(){if(S.mode==='trenink'){$('sub').textContent='Trénink · cíl za '+fmtT(S.target)+' · '+S.dest.name;return}
-  if(S.pick)$('sub').textContent=(S.pick.chain&&S.pick.chain.length>1?S.pick.chain.join(' → '):S.pick.line)+' → '+(S.pick.toName||S.pick.head)+' · '+hhmm(S.pick.ms)+(S.pick.delay>0?' (+'+S.pick.delay+' min)':S.pick.delay===0?' (včas)':'')+(S.pick.arr?' · příjezd '+hhmm(S.pick.arr):'');
+  if(S.pick)$('sub').textContent=(S.pick.chain&&S.pick.chain.length>1?S.pick.chain.join(' → '):S.pick.line)+' → '+(S.pick.toName||S.pick.head)+' · '+hhmm(S.pick.ms)+(S.pick.delay>0?' (+'+S.pick.delay+' min)':S.pick.delay===0?' (včas)':'')+(S.pick.arr?' · příjezd '+hhmm(S.pick.arr):'')+(S.pick.then?' · pak '+S.pick.then.line+' v '+hhmm(S.pick.then.dep)+' → '+S.pick.then.to:'');
   else $('sub').textContent='Limit '+hhmm(S.deadline)+' · '+S.dest.name}
 const LV=[{t:'V POHODĚ',c:'#1f9d55',i:'#fff'},{t:'JDI SVIŽNĚ',c:'#5c9e2e',i:'#fff'},{t:'PŘIDEJ!',c:'#e0a100',i:'#1b1300'},
   {t:'BĚŽ!',c:'#e8590c',i:'#fff'},{t:'SPRINT!',c:'#d62828',i:'#fff'},{t:'NESTIHNEŠ',c:'#6d1020',i:'#fff'},{t:'V CÍLI ✓',c:'#14202b',i:'#fff'}];
