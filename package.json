@@ -1,0 +1,10 @@
+{
+  "name": "stihnu-to",
+  "private": true,
+  "type": "module",
+  "description": "Stihnu to? – průběžně ukazuje, zda stihnete spoj a jak rychle musíte jít. Veřejný žebříček dobíhání.",
+  "license": "MIT",
+  "scripts": { "test": "node --experimental-strip-types test/core.test.mts" },
+  "dependencies": { "@netlify/blobs": "^11.1.12" },
+  "devDependencies": { "@netlify/functions": "^6.1.2" }
+}
