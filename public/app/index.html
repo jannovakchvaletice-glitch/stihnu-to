@@ -751,6 +751,12 @@ li.sel{background:#0b6bcb22}
 .segs .st{font:700 16px/1.2 "Barlow Condensed",Manrope,sans-serif;text-align:right;padding-top:2px}.segs .st small{display:block;font-size:12px;color:#d62828}
 .segs .sg>div>b{font-weight:700;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.segs small{font-size:12.5px;color:var(--mute)}
 .cn .gobtn{width:100%;font-weight:800}
+.tix{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;font-size:13px}
+.tix>span{font-weight:700;color:var(--mute)}
+.tix a{font-weight:800;text-decoration:none;color:var(--acc);background:var(--card);border:1.5px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:999px;padding:5px 10px}
+.tix small{flex-basis:100%;color:var(--mute);font-size:12px}
+.btop{flex-wrap:wrap}#rtix{display:block;flex-basis:100%;order:3}#rtix .tix{margin:6px 0 0}#rtix .tix>span,#rtix .tix small{color:inherit;opacity:.85}
+#rtix small{display:none}#rtix .tix a{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45);color:inherit}
 .cn .boost .bmap{margin-left:auto;font:700 12px/1 Manrope,Barlow,sans-serif;padding:6px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);background:#fff;color:var(--acc);cursor:pointer}.cn .boost .bmap.on{background:var(--acc);color:#fff}
 .bzl{pointer-events:none}.bzl span{position:absolute;left:0;top:0;transform:translate(-50%,11px);white-space:nowrap;font:600 11px/1.25 Manrope,Barlow,sans-serif;text-align:center;padding:4px 8px;border-radius:9px;box-shadow:0 2px 8px rgba(15,23,32,.28)}
 .bzl .bz1{background:#e8590c;color:#fff}.bzl .bz2{background:#14202b;color:#fff}.bzl b{font-size:12.5px}
@@ -985,7 +991,7 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 <!-- ============ PRŮBĚŽNÉ SLEDOVÁNÍ ============ -->
 <section id="run" class="hidden">
   <div class="band">
-    <div class="btop"><span id="sub"></span><span class="bbtns"><button id="bigBtn">Velký režim</button><button id="stopTop" aria-label="Ukončit sledování">✕ Konec</button></span></div>
+    <div class="btop"><span id="sub"></span><span id="rtix"></span><span class="bbtns"><button id="bigBtn">Velký režim</button><button id="stopTop" aria-label="Ukončit sledování">✕ Konec</button></span></div>
     <p class="big" id="verdict">…</p>
     <p id="advice">Zjišťuji polohu a trasu…</p>
     <div class="clock">
@@ -1412,14 +1418,14 @@ function dedupe(list,keyT){const out=[];for(const x of list.sort((a,b)=>a[keyT]-
 /* --- ukázková data ve stejném tvaru --- */
 const dStop=id=>D_ALLP.find(p=>p.id===id);
 function demoBoardN(name,minutes){return demoBoard(name,'departures',minutes).departures.map(d=>({ms:Date.parse(d.departure_timestamp.predicted),sched:Date.parse(d.departure_timestamp.scheduled),
-  delay:d.delay.minutes,line:d.route.short_name,head:d.trip.headsign,isRail:d.route.type===2,track:d.stop.platform_code,trip:d.trip.id,stopId:d.stop.id,stopName:name,
+  agency:d.route.type===2?'České dráhy':'PID',delay:d.delay.minutes,line:d.route.short_name,head:d.trip.headsign,isRail:d.route.type===2,track:d.stop.platform_code,trip:d.trip.id,stopId:d.stop.id,stopName:name,
   lat:dStop(d.stop.id).lat,lon:dStop(d.stop.id).lon,rt:true,agency:'ukázka',mode:d.route.type===2?'REGIONAL_RAIL':'BUS'}))}
 const demoStopPt=n=>{const s0=D_STOPS.find(s=>s.name===n);return s0?{id:s0.p[0].id,name:n,lat:s0.p[0].lat,lon:s0.p[0].lon}:{name:n}};
 function demoPlan(from,to){
   const near=p=>D_STOPS.map(s=>({s,d:hav(p,[s.p[0].lat,s.p[0].lon])})).filter(x=>x.d<1500).sort((a,b)=>a.d-b.d).map(x=>x.s.name);
   const A=near([from.lat,from.lon]),B=near([to.lat,to.lon]);const its=[],AR={};
   const arrAt=n=>AR[n]||(AR[n]=new Map(demoBoard(n,'arrivals',480).departures.map(a=>[a.trip.id,Date.parse(a.arrival_timestamp.predicted)])));
-  const seg=(d,toName,at)=>({mode:d.mode,line:d.line,head:d.head,from:{id:d.stopId,name:d.stopName,lat:d.lat,lon:d.lon},to:demoStopPt(toName),dep:d.ms,arr:at,delay:d.delay,trip:d.trip,track:d.track});
+  const seg=(d,toName,at)=>({agency:d.isRail?'České dráhy':'PID',mode:d.mode,line:d.line,head:d.head,from:{id:d.stopId,name:d.stopName,lat:d.lat,lon:d.lon},to:demoStopPt(toName),dep:d.ms,arr:at,delay:d.delay,trip:d.trip,track:d.track});
   const mk=(sg,d)=>({dep:d.ms,sched:d.sched,delay:d.delay,line:d.line,head:d.head,isRail:d.isRail,track:d.track,trip:d.trip,from:sg[0].from,arr:sg[sg.length-1].arr,end:sg[sg.length-1].arr,arrDelay:0,
     toName:sg[sg.length-1].to.name,transfers:sg.length-1,chain:sg.map(x=>x.line),modes:sg.map(x=>x.mode),xfer:sg.slice(1).map(x=>x.from.name),agency:'ukázka',rt:true,segs:sg});
   for(const an of A.slice(0,from.id?1:2))for(const bn of B.slice(0,2)){if(an===bn)continue;const arrB=arrAt(bn);
@@ -1460,7 +1466,7 @@ function legPts(l){try{return l.legGeometry&&l.legGeometry.points?polyDec(l.legG
 const ptOf=p=>({id:p.stopId||null,name:p.name,lat:p.lat,lon:p.lon});
 function normIt(it){const o=normIt0(it);if(!o)return o;o.start=Date.parse(it.startTime);o.end=Date.parse(it.endTime);
   o.segs=it.legs.filter(l=>l.mode!=='BIKE'&&l.mode!=='CAR').map(l=>l.mode==='WALK'?{walk:true,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),dist:l.distance||null,coords:legPts(l)}
-    :{mode:l.mode,line:lineOf(l),head:l.headsign,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),delay:isoD(l.startTime,l.scheduledStartTime),
+      :{agency:l.agencyName||'',mode:l.mode,line:lineOf(l),head:l.headsign,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),delay:isoD(l.startTime,l.scheduledStartTime),
       track:l.from.track||l.from.scheduledTrack||'',trip:l.tripId,stops:(l.intermediateStops||[]).length,coords:legPts(l)});
   return o}
 async function apiPlanFast(from,to,cursor){ // z mé polohy; hledá i spoje, na které už by se muselo běžet (čas o 10 min dřív)
@@ -1639,7 +1645,7 @@ async function showBoard(){
     if(S.dest&&S.dest.name==='Bod na mapě'){S.dest.name=st.name;store.set('dest',S.dest);showDest()}}
   catch(e){ul.innerHTML='<li class="hd">Odjezdy se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 function setPick(x,stop,extra){ // x: odjezd nebo spojení v jednotném tvaru
-  S.pick={ms:x.dep||x.ms,sched:x.sched,trip:x.trip,stopId:stop.id,name:stop.name,lat:stop.lat,lon:stop.lon,line:x.line,head:x.head,delay:x.delay,track:x.track,...(extra||{})};
+  S.pick={ms:x.dep||x.ms,sched:x.sched,trip:x.trip,stopId:stop.id,name:stop.name,lat:stop.lat,lon:stop.lon,line:x.line,head:x.head,delay:x.delay,track:x.track,agency:x.agency||'',...(extra||{})};
   S.dest={lat:stop.lat,lon:stop.lon,name:stop.name+(x.track?', nást. '+x.track:'')};store.set('dest',S.dest);
   const pk=S.pick;apiTrip(pk).then(r=>{if(r&&S.pick===pk){pk.leg=r.leg;if(r.ms){pk.ms=r.ms;pk.delay=r.delay}}}).catch(()=>{})}
 $('deps').addEventListener('click',e=>{const sc=e.target.closest('li.stc');if(sc&&S.stopCand){chooseStop(S.stopCand[+sc.dataset.c]);return}const ab=e.target.closest('[data-act]');if(ab){if(ab.dataset.act==='near')nearestDeps();else if(ab.dataset.act==='planhere'){$('cTo').value=S.planTo.name;S.toPick=S.planTo;setMode('spojeni');findConns()}return}
@@ -1738,7 +1744,7 @@ function planSegs(P,x,v){ // úseky celé cesty v pořadí
   out.push({me:true,walk:true,from:{name:'Moje poloha',lat:S.here&&S.here[0],lon:S.here&&S.here[1]},to:first.from,coords:rt?rt.coords:null,dist:walkDist(P,first.from),dep:Date.now()});
   const colOf=(s,role)=>s.walk?COL.walk:P.fast?(kindOf(s.mode)==='vlak'?COL.main:COL.boost):role==='boost'?COL.boost:COL.main;
   const add=(segs,role,fallback)=>{const sg=segs&&segs.length?segs:[fallback];let on=false;for(const s of sg){if(!on&&s.walk)continue;on=true;out.push({...s,role,col:colOf(s,role)})}};
-  const fb=y=>({mode:(y.modes||[])[0],line:y.line,head:y.head,from:y.from,to:{name:y.toName},dep:y.dep,arr:y.arr,delay:y.delay,trip:y.trip,track:y.track});
+  const fb=y=>({agency:y.agency,mode:(y.modes||[])[0],line:y.line,head:y.head,from:y.from,to:{name:y.toName},dep:y.dep,arr:y.arr,delay:y.delay,trip:y.trip,track:y.track});
   if(b)add(b.segs,'boost',fb(b));
   add(x.segs,'main',fb(x));
   return out}
@@ -1781,6 +1787,21 @@ function boostHtml(P,x){
     '<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span>'+
     '<span class="bm">na '+esc(x.from.name)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+(on?'':' · klepnutím ukážu trasu')+'</span></div>'}
 const fmtM=d=>d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.',',')+' km';
+/* ---- jízdenky: odkazy na weby dopravců podle úseků cesty ---- */
+const TIX=[
+  [/regio\s*jet|student\s*agency/i,'RegioJet','https://regiojet.cz/'],
+  [/leo\s*express/i,'Leo Express','https://www.leoexpress.com/cs'],
+  [/arriva/i,'Arriva','https://www.arriva.cz/cs/na-cesty/sms-jizdenka'],
+  [/české dráhy|ceske drahy|^čd\b|^cd\b/i,'České dráhy','https://www.cd.cz/eshop/'],
+  [/pid|pražská integrovaná|ropid|dopravní podnik hl/i,'PID','https://pid.cz/jizdne-a-tarif/jak-poridit-jizdenku/']];
+function ticketsOf(segs){const out=[],seen=new Set(),add=(n,u)=>{if(!seen.has(n)){seen.add(n);out.push([n,u])}};
+  for(const s of segs){if(s.walk)continue;const a=String(s.agency||''),pid=/PID/.test(String(s.trip||''));
+    const m=TIX.find(t=>t[0].test(a));if(m)add(m[1],m[2]);if(pid&&!(m&&m[1]==='PID'))add('PID','https://pid.cz/jizdne-a-tarif/jak-poridit-jizdenku/');
+    if(!m&&!pid&&a)add(a,'https://idos.cz/')}
+  if(!out.length)add('IDOS','https://idos.cz/');return out}
+function tixHtml(segs){const t=ticketsOf(segs);
+  return'<div class="tix"><span>🎫 Koupit jízdenku:</span>'+t.map(([n,u])=>'<a href="'+u+'" target="_blank" rel="noopener">'+esc(n)+(u==='https://idos.cz/'&&n!=='IDOS'?' (IDOS)':'')+' ↗</a>').join('')+
+    (t.some(x=>x[0]==='PID')&&t.length>1?'<small>V oblasti PID platí jízdenky PID i ve vlacích zapojených do PID.</small>':'')+'</div>'}
 function detHtml(P,x,v){ // rozpis úseků vybrané cesty
   const segs=planSegs(P,x,v),rides=segs.filter(s=>!s.walk);let h='<div class="det"><ol class="segs">',prevArr=null;
   segs.forEach((s,i)=>{
@@ -1798,7 +1819,7 @@ function detHtml(P,x,v){ // rozpis úseků vybrané cesty
       '<small>'+(s.role==='boost'&&!P.fast?'⚡ urychlení · ':'')+(s.head?'směr '+esc(s.head)+' · ':'')+(s.stops?s.stops+' '+pl(s.stops,'zastávka','zastávky','zastávek')+' · ':'')+fmtDur(s.arr-s.dep)+(s.track?' · nást. '+esc(s.track):'')+'</small>'+
       '<small>→ <b>'+esc(s.to.name||'')+'</b> '+hhmm(s.arr)+'</small></div></li>';prevArr=s.arr});
   const end=x.end||x.arr;h+='<li class="sg end"><span class="st">'+hhmm(end)+'</span><div><b>Cíl: '+esc(P.to.name)+'</b></div></li></ol>';
-  const f=v==='boost'?P.boost[cKey(x)]:x;
+  const f=v==='boost'?P.boost[cKey(x)]:x;h+=tixHtml(segs);
   h+='<button class="pri gobtn" data-go="'+v+'">VYRAZIT · '+esc(f.line)+' v '+hhmm(f.dep)+'</button></div>';return h}
 function walkRow(P,now,fast){
   if(!P.walk)return'';const d=P.walk.total,wt=d/(vW()/3.6)*1000,rt=d/(vR()/3.6)*1000,on=P.sel&&P.sel.v==='walk';
@@ -1907,7 +1928,9 @@ let rmap=null,rLine=null,meM=null,deM=null,VRM=null;
 function initRmap(){if(rmap)return;rmap=L.map('rmap',{zoomControl:false,preferCanvas:DEMO});VRM=vehLayer(rmap);addVehBtn(rmap);addMeBtn(rmap);if(!DEMO)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(rmap);else demoMap(rmap,false)}
 function drawRoute(){if(!rmap||!S.route)return;if(rLine)rLine.remove();rLine=L.polyline(S.route.coords,{color:'#0b6bcb',weight:5,opacity:.8,dashArray:S.route.real?null:'8 8'}).addTo(rmap);rmap.fitBounds(rLine.getBounds(),{padding:[24,24]})}
 async function reroute(from){S.routing=true;S.lastRoute=Date.now();S.route=await getRoute(from,[S.dest.lat,S.dest.lon]);S.routing=false;drawRoute()}
-function subLine(){if(S.mode==='trenink'){$('sub').textContent='Trénink · cíl za '+fmtT(S.target)+' · '+S.dest.name;return}
+function runTix(){const el=$('rtix');if(!el)return;const pk=S.pick;if(!pk){el.innerHTML='';return}
+  const segs=pk.segs||[{agency:pk.agency||'',trip:pk.trip}];el.innerHTML=tixHtml(segs)}
+function subLine(){runTix();if(S.mode==='trenink'){$('sub').textContent='Trénink · cíl za '+fmtT(S.target)+' · '+S.dest.name;return}
   if(S.pick)$('sub').textContent=(S.pick.chain&&S.pick.chain.length>1?S.pick.chain.join(' → '):S.pick.line)+' → '+(S.pick.toName||S.pick.head)+' · '+hhmm(S.pick.ms)+(S.pick.delay>0?' (+'+S.pick.delay+' min)':S.pick.delay===0?' (včas)':'')+(S.pick.arr?' · příjezd '+hhmm(S.pick.arr):'')+(S.pick.then?' · pak '+S.pick.then.line+' v '+hhmm(S.pick.then.dep)+' → '+S.pick.then.to:'');
   else $('sub').textContent='Limit '+hhmm(S.deadline)+' · '+S.dest.name}
 const LV=[{t:'V POHODĚ',c:'#1f9d55',i:'#fff'},{t:'JDI SVIŽNĚ',c:'#5c9e2e',i:'#fff'},{t:'PŘIDEJ!',c:'#e0a100',i:'#1b1300'},
