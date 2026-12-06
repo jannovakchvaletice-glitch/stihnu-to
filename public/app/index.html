@@ -1047,7 +1047,7 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
     <label class="chk"><input type="checkbox" id="demoChk"> Ukázkový režim (smyšlená data)</label>
   </div>
   <a href="/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa ↗</a>
-  <p style="text-align:center;margin:-4px 0 10px"><a id="skinLink" href="/game/">Přepnout na herní vzhled ↗</a></p>
+  
   <p class="hint" style="text-align:center;margin:-6px 0 12px"><a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">Zdrojový kód na GitHubu</a> · licence MIT</p>
   <button id="simBtn" style="width:100%;margin-bottom:8px">Vyzkoušet nanečisto (simulace)</button>
   <button id="setBack" class="pri" style="width:100%">Hotovo</button>
@@ -1952,8 +1952,8 @@ function tick(){
   $('etaWR').innerHTML='<b class="'+(sw>=0?'pos':'neg')+'">'+fmtMin(sw)+'</b> / <b class="'+(sr>=0?'pos':'neg')+'">'+fmtMin(sr)+'</b>';
   drawScale(nOk?need:null,cur,vw,vr);
   $('gps').textContent=(S.sim?(DEMO?'Ukázkový režim – pohyb ovládáte posuvníkem. ':'Režim simulace. '):S.acc!=null?'GPS ±'+Math.round(S.acc)+' m. ':'Čekám na GPS… ')+(S.route&&!S.route.real?'Trasa nedostupná – počítám vzdušnou čarou × 1,25. ':'')+(DEMO?'':'Displej zůstává zapnutý.')}
-(()=>{const g=document.documentElement.classList.contains('game'),a=document.getElementById('skinLink');if(a){a.href=g?'/app/':'/game/';a.textContent=g?'Přepnout na klasický vzhled':'Přepnout na herní vzhled'}
-  try{localStorage.setItem('skin',g?'game':'app')}catch(e){}})();
+(()=>{const g=document.documentElement.classList.contains('game'),a=document.getElementById('skinLink');if(!a)return; // herní vzhled je skrytý: odkaz jen z něj zpět na klasický
+  if(g){a.href='/app/';a.textContent='Přepnout na klasický vzhled'}else a.parentNode.remove()})();
 function gamePaper(r,tLeft,rank){ // herní vzhled: novinový titulek po stihnutém spoji
   if(!document.documentElement.classList.contains('game'))return;const old=document.querySelector('.gpaper');if(old)old.remove();
   const close=tLeft!=null&&tLeft<=30,d=new Date(),el=document.createElement('div');el.className='gpaper';el.setAttribute('role','status');
