@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stihnu to? – stihnete vlak, nebo musíte běžet?</title>
-<meta name="description" content="Aplikace Stihnu to? podle vaší polohy a jízdního řádu v reálném čase ukáže, jestli stihnete vlak nebo autobus a jak rychle musíte jít.">
+<meta name="description" content="Napište, kam chcete, a Stihnu to? najde nejrychlejší cestu z místa, kde stojíte – a řekne, jestli spoj stihnete chůzí, během, nebo sprintem.">
 <meta property="og:title" content="Stihnu to?">
-<meta property="og:description" content="Stihnete vlak, nebo musíte běžet? Živé vedení na nádraží, spoje po celé ČR a urychlení přes MHD.">
-<meta property="og:image" content="media/odjezdy.webp">
+<meta property="og:description" content="Nejrychleji kam? Spojení z místa, kde stojíte, živé vedení na nádraží, spoje po celé ČR a urychlení přes MHD.">
+<meta property="og:image" content="media/fast.webp">
 <meta name="theme-color" content="#0f1720">
 <link rel="icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -125,7 +125,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
   <div>
     <span class="kicker">Webová aplikace pro Android i iPhone</span>
     <h1>Stihnu to,<br>nebo mám <em>běžet?</em></h1>
-    <p class="lead">Stihnu to? podle vaší polohy a živého jízdního řádu ukáže, jestli stihnete vlak nebo autobus, jak rychle musíte jít a kolik vám zbývá. Cestou vás průběžně vede – barvou, čísly i hlasem.</p>
+    <p class="lead">Napište, kam chcete. Stihnu to? najde nejrychlejší cestu z místa, kde právě stojíte – MHD, vlak, autobus i jejich kombinace – a u každé možnosti řekne, jestli ji stihnete chůzí, během, nebo už jen sprintem. Cestou vás pak vede barvou, čísly i hlasem.</p>
     <div class="btns">
       <a class="btn pri" href="../">Otevřít aplikaci</a>
       <a class="btn ghost" href="../?demo=1">Vyzkoušet ukázku</a>
@@ -138,15 +138,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
       <span class="chip" style="background:var(--r)">Sprintem</span>
     </div>
   </div>
-  <div class="phone"><video src="media/mapa.mp4" poster="media/mapa-poster.webp" autoplay muted loop playsinline preload="metadata"></video></div>
+  <div class="phone"><video src="media/fast.mp4" poster="media/fast-poster.webp" autoplay muted loop playsinline preload="metadata"></video></div>
 </div></header>
 
 <section id="jak"><div class="wrap">
-  <div class="sec-h"><span class="kicker">Jak to funguje</span><h2>Tři klepnutí a víte, na čem jste</h2>
+  <div class="sec-h"><span class="kicker">Jak to funguje</span><h2>Napíšete cíl a víte, na čem jste</h2>
     <p>Žádné zadávání času ani hledání v jízdních řádech. Aplikace zná vaši polohu, pěší trasu i odjezdy.</p></div>
   <div class="steps">
-    <div class="step"><b class="n">1</b><h3>Klepněte na mapu</h3><p>Na nádraží nebo zastávku, kam míříte. Když je v okolí více zastávek, nabídne vám je k výběru.</p></div>
-    <div class="step"><b class="n">2</b><h3>Vyberte spoj</h3><p>U každého odjezdu hned vidíte, jestli ho stihnete chůzí, klusem, během – nebo už vůbec.</p></div>
+    <div class="step"><b class="n">1</b><h3>Nejrychleji kam?</h3><p>Napište cíl cesty. Nebo klepněte do mapy na nádraží či zastávku a uvidíte její odjezdy.</p></div>
+    <div class="step"><b class="n">2</b><h3>Vyberte spojení</h3><p>U každé možnosti hned vidíte, jestli ji stihnete chůzí, klusem, během – nebo už vůbec. Klepnutím rozbalíte rozpis a trasu na mapě.</p></div>
     <div class="step"><b class="n">3</b><h3>Vyrazte</h3><p>Aplikace průběžně počítá potřebnou rychlost a hlásí, jestli máte přidat, nebo můžete zvolnit.</p></div>
   </div>
   <div class="scale" aria-label="Stupně potřebného tempa">
@@ -159,6 +159,21 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
   <div class="sec-h"><span class="kicker">Funkce</span><h2>Všechno, co potřebujete cestou na vlak</h2></div>
 
   <div class="feat">
+    <div>
+      <span class="tag new">Novinka · Nejrychleji kam?</span>
+      <h3>Napíšete cíl, aplikace najde cestu</h3>
+      <p>Do pole „Nejrychleji kam?“ napíšete, kam potřebujete. Aplikace najde spojení z místa, kde právě stojíte – i s MHD na nádraží a přestupy – a seřadí je podle toho, kdy budete v cíli.</p>
+      <ul>
+        <li>U každé možnosti: stihnete chůzí, klusem, během, nebo sprintem</li>
+        <li>Kdy nejpozději vyrazit a kolik minut zbývá na přestup</li>
+        <li>Na kratší vzdálenost i srovnání s cestou pěšky</li>
+        <li>Rozpis cesty a barevná trasa na mapě – chůze, MHD, vlak</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><img src="media/fast.webp" alt="Nejrychleji kam – výsledky z mé polohy" loading="lazy"></div><div class="phone sm"><img src="media/fast-detail.webp" alt="Rozpis cesty" loading="lazy"></div></div>
+  </div>
+
+  <div class="feat rev">
     <div>
       <span class="tag">Odjezdy z mapy</span>
       <h3>Rovnou vidíte, co stihnete</h3>
@@ -173,7 +188,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <div class="media"><div class="phone sm"><img src="media/odjezdy.webp" alt="Odjezdy z nádraží s barevnými štítky" loading="lazy"></div></div>
   </div>
 
-  <div class="feat rev">
+  <div class="feat">
     <div>
       <span class="tag">Živé vedení</span>
       <h3>Přidej, nebo zvolni</h3>
@@ -189,36 +204,38 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <div class="media"><div class="phone sm"><img src="media/beh.webp" alt="Živé vedení – přidej" loading="lazy"></div><div class="phone sm"><img src="media/beh2.webp" alt="Živé vedení – rezerva" loading="lazy"></div></div>
   </div>
 
-  <div class="feat">
-    <div>
-      <span class="tag">Spojení po celé ČR</span>
-      <h3>Odkud – kam, i s přestupy</h3>
-      <p>Zadejte výchozí stanici a cíl. Aplikace vypíše spoje – vlaky, autobusy i MHD – a u každého rovnou ukáže, jestli ho z místa, kde stojíte, stihnete.</p>
-      <ul>
-        <li>Přímé spoje i spojení s přestupy</li>
-        <li>„Vyraz nejpozději v …“ u spojů, které v klidu stihnete</li>
-        <li>Jedno klepnutí na spoj spustí živé vedení</li>
-      </ul>
-    </div>
-    <div class="media"><div class="phone sm"><video src="media/spojeni.mp4" poster="media/spojeni-poster.webp" autoplay muted loop playsinline preload="none"></video></div></div>
-  </div>
-
   <div class="feat rev">
     <div>
-      <span class="tag new">Novinka · Urychlení trasy</span>
+      <span class="tag">Plánovač spojení</span>
+      <h3>Odkud – kam, celá cesta barevně</h3>
+      <p>Zadejte výchozí stanici a cíl. Aplikace vypíše spoje po celé ČR – vlaky, autobusy i MHD – a u každého ukáže, jestli ho z místa, kde stojíte, stihnete.</p>
+      <ul>
+        <li>Na mapě barevně: vaše cesta na zastávku, jízda MHD a samotné spojení</li>
+        <li>Rozpis cesty: pěšky, MHD, čekání, vlak, příjezd do cíle</li>
+        <li>Přímé spoje i spojení s přestupy</li>
+        <li>Tlačítko Vyrazit spustí živé vedení</li>
+      </ul>
+    </div>
+    <div class="media"><div class="phone sm"><video src="media/spojeni.mp4" poster="media/spojeni-poster.webp" autoplay muted loop playsinline preload="none"></video></div><div class="phone sm"><img src="media/rozpis.webp" alt="Rozpis cesty v plánovači" loading="lazy"></div></div>
+  </div>
+
+  <div class="feat">
+    <div>
+      <span class="tag new">Urychlení trasy</span>
       <h3>Pěšky to nestihnete? Svezte se.</h3>
       <p>Když vlak z nádraží B pěšky ani během nestihnete, aplikace sama najde autobus nebo MHD z místa, kde jste, který vás na nádraží doveze včas – nejlépe přímo a s dostatkem času na přestup.</p>
       <ul>
         <li>Linka, odjezd a zastávka, na kterou musíte dojít</li>
         <li>Kolik minut zbude na přestup</li>
-        <li>Celá cesta na mapě: chůze, jízda MHD a přestup</li>
+        <li>Celá cesta na mapě: chůze modře, MHD oranžově, vlak fialově</li>
+        <li>Když pěšky nestačí, aplikace urychlení vybere sama</li>
         <li>Vedení nejdřív na zastávku MHD, s navazujícím vlakem v záhlaví</li>
       </ul>
     </div>
     <div class="media"><div class="phone sm"><img src="media/urychleni.webp" alt="Návrh urychlení přes MHD" loading="lazy"></div><div class="phone sm"><img src="media/urychleni-mapa.webp" alt="Urychlená cesta na mapě" loading="lazy"></div></div>
   </div>
 
-  <div class="feat">
+  <div class="feat rev">
     <div>
       <span class="tag">Vlaky na mapě</span>
       <h3>Kde je teď můj vlak</h3>
@@ -231,7 +248,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <div class="media"><div class="phone sm"><video src="media/vlaky.mp4" poster="media/vlaky-poster.webp" autoplay muted loop playsinline preload="none"></video></div></div>
   </div>
 
-  <div class="feat rev">
+  <div class="feat">
     <div>
       <span class="tag">Výsledky a komunita</span>
       <h3>Každý doběh se počítá</h3>
@@ -250,8 +267,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
 <section id="galerie"><div class="wrap">
   <div class="sec-h"><span class="kicker">Galerie</span><h2>Jak to vypadá</h2><p>Snímky z ukázkového režimu se smyšlenou polohou a jízdním řádem.</p></div>
   <div class="gal">
+    <figure><div class="phone sm"><img src="media/fast.webp" alt="" loading="lazy"></div><figcaption>Nejrychleji kam?</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/fast-detail.webp" alt="" loading="lazy"></div><figcaption>Rozpis cesty</figcaption></figure>
     <figure><div class="phone sm"><img src="media/odjezdy.webp" alt="" loading="lazy"></div><figcaption>Odjezdy ze stanice</figcaption></figure>
     <figure><div class="phone sm"><img src="media/beh.webp" alt="" loading="lazy"></div><figcaption>Živé vedení</figcaption></figure>
+    <figure><div class="phone sm"><img src="media/urychleni-mapa.webp" alt="" loading="lazy"></div><figcaption>Barevná trasa: chůze, MHD, vlak</figcaption></figure>
     <figure><div class="phone sm"><img src="media/urychleni.webp" alt="" loading="lazy"></div><figcaption>Urychlení přes MHD</figcaption></figure>
     <figure><div class="phone sm"><img src="media/urychleni-beh.webp" alt="" loading="lazy"></div><figcaption>Vedení na autobus s přestupem</figcaption></figure>
     <figure><div class="phone sm"><img src="media/vlak-detail.webp" alt="" loading="lazy"></div><figcaption>Detail vlaku</figcaption></figure>
