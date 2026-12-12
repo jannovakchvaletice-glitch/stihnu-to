@@ -682,7 +682,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
 h1,.big,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 header{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#14202b;color:#fff}
-header h1{margin:0;font-size:21px;flex:none;white-space:nowrap}
+header h1{margin:0;font-size:21px;flex:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .seg{display:flex;background:#ffffff1f;border-radius:10px;padding:3px;margin-left:auto}
 .seg button{min-height:36px;border:0;background:none;color:#fff;padding:4px 9px;font-size:14px}
 .seg button.on{background:#fff;color:#14202b}
@@ -949,7 +949,7 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 </head>
 <body>
 <header>
-  <h1>Stihnu to?</h1>
+  <h1 id="homeT" role="link" tabindex="0" title="Na hlavní stranu">Stihnu to?</h1>
   <div class="seg"><button id="mSpoj" class="on">Mapa</button><button id="mConn">Spojení</button><button id="mTren">Výsledky</button></div>
   <button class="gear" id="setOpen" aria-label="Nastavení"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 2l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 3-2 1.7a7 7 0 0 1 0 1.9l2 1.7-1.7 3-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6a7 7 0 0 1-1.7-.9l-2.5.9-1.7-3 2-1.7a7 7 0 0 1 0-1.9l-2-1.7 1.7-3 2.5.9c.5-.4 1.1-.7 1.7-.9l.5-2.6ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/></svg></button>
 </header>
@@ -1380,16 +1380,17 @@ const slots=()=>store.get('slots',{});
 const custSlots=()=>{const s=slots();return Object.keys(s).filter(k=>k[0]==='c'&&s[k]&&s[k].label).sort().map(k=>[k,'📍',s[k].label])};
 const slotLabel=k=>{const x=SLOTS.find(y=>y[0]===k)||custSlots().find(y=>y[0]===k);return x?x[2]:''};
 function slotHtml(){const s=slots(),cs=custSlots();
-  const set=SLOTS.filter(x=>s[x[0]]).concat(cs),empty=SLOTS.filter(x=>!s[x[0]]);
+  const off=store.get('slotsOff',[]),set=SLOTS.filter(x=>s[x[0]]).concat(cs),empty=SLOTS.filter(x=>!s[x[0]]&&!off.includes(x[0]));
   return set.map(([k,ic,n])=>'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+esc(n)+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>').join('')
-   +empty.map(([k,,n])=>'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b></span>').join('')
+   +empty.map(([k,,n])=>'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b><span data-sh="'+k+'" aria-label="Skrýt">×</span></span>').join('')
    +(cs.length<10?'<span class="fav slot add"><b data-sadd="new">＋ Přidat místo</b></span>':'')}
 
 function renderFavs(){const f=store.get('favs',[]);
   $('favs').innerHTML=slotHtml()+f.map((x,i)=>'<span class="fav"><b data-i="'+i+'">★ '+esc(x.name)+'</b><span data-d="'+i+'" aria-label="Smazat">×</span></span>').join('')||''}
 $('favs').addEventListener('click',e=>{const f=store.get('favs',[]);const b=e.target.closest('[data-i]'),d=e.target.closest('[data-d]');
-  const sl=e.target.closest('[data-slot]'),sd=e.target.closest('[data-sd]'),sa=e.target.closest('[data-sadd]');
-  if(sl){goSlot(sl.dataset.slot);return}if(sa){askSlot(sa.dataset.sadd);return}if(sd){const s=slots();delete s[sd.dataset.sd];store.set('slots',s);renderFavs();return}
+  const sl=e.target.closest('[data-slot]'),sd=e.target.closest('[data-sd]'),sa=e.target.closest('[data-sadd]'),sh=e.target.closest('[data-sh]');
+  if(sl){goSlot(sl.dataset.slot);return}if(sa){askSlot(sa.dataset.sadd);return}if(sd||sh){const k=(sd||sh).dataset[sd?'sd':'sh'],s=slots();delete s[k];store.set('slots',s);
+    if(SLOTS.some(x=>x[0]===k)){const o=store.get('slotsOff',[]);if(!o.includes(k))o.push(k);store.set('slotsOff',o)}renderFavs();return}
   if(b){const x=f[+b.dataset.i];if(S.mode==='spojeni'){connFromPoint(x.lat,x.lon);return}if(S.mode==='spoj'){fastTo({name:x.name,lat:x.lat,lon:x.lon});return}setDest(x.lat,x.lon,x.name,false);if(S.here)fitHome([S.here,[x.lat,x.lon]],17)}
   if(d){f.splice(+d.dataset.d,1);store.set('favs',f);renderFavs()}});
 $('saveFav').addEventListener('click',()=>{if(!S.dest)return;const f=store.get('favs',[]);let n=S.dest.name.length>28?S.dest.name.slice(0,28)+'…':S.dest.name;
@@ -1993,7 +1994,10 @@ function saveSlot(k,p){const s=slots();s[k]=Object.assign({},s[k]&&s[k].label?{l
 function nameSlot(p){S.assign=null;$('q').placeholder='Nejrychleji kam?';
   $('res').innerHTML='<li class="slotnm"><label>Název místa<input id="slotNm" maxlength="20" value="'+esc(p.name.slice(0,20))+'"></label><button id="slotOk" class="snb">Uložit</button><button id="slotNo" class="snb g">Zrušit</button><small>'+esc(p.name)+'</small></li>';
   const inp=$('slotNm');inp.focus();inp.select();
-  const ok=()=>{const l=inp.value.trim()||p.name;const k='c'+Date.now().toString(36);saveSlot(k,{lat:p.lat,lon:p.lon,name:p.name,label:l.slice(0,20)});$('res').innerHTML='';goSlot(k)};
+  const ok=()=>{const l=inp.value.trim()||p.name,nl=norm(l);
+    const std=/^(domu|domov)$/.test(nl)?'home':/^prace$/.test(nl)?'work':/^skola$/.test(nl)?'school':null;
+    if(std){store.set('slotsOff',store.get('slotsOff',[]).filter(x=>x!==std));saveSlot(std,{lat:p.lat,lon:p.lon,name:p.name});$('res').innerHTML='';goSlot(std);return}
+    const k='c'+Date.now().toString(36);saveSlot(k,{lat:p.lat,lon:p.lon,name:p.name,label:l.slice(0,20)});$('res').innerHTML='';goSlot(k)};
   $('slotOk').onclick=ok;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};$('slotNo').onclick=()=>{$('res').innerHTML=''}}
 
 /* hlasové zadání cíle */
@@ -2451,6 +2455,9 @@ showDest();setMode(S.mode);locate();
 // po otevření: „Teď kolem mě“ (afterLocate), ne tabule naposledy zvolené zastávky
 if(S.mode==='spojeni'&&$('cTo').value)findConns();
 setTimeout(()=>VH.fetch(),DEMO?1200:400);
+function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit navádění a přejít na hlavní stranu?'))return;
+  store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
+$('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
