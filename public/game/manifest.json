@@ -25,6 +25,39 @@
   ],
   "shortcuts": [
     {
+      "name": "Domů – nejrychleji",
+      "short_name": "Domů",
+      "url": "./?go=home",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Do práce – nejrychleji",
+      "short_name": "Práce",
+      "url": "./?go=work",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Do školy – nejrychleji",
+      "short_name": "Škola",
+      "url": "./?go=school",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Mapa",
       "short_name": "Mapa",
       "url": "./?mode=spoj",
