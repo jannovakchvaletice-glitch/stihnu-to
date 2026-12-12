@@ -1380,9 +1380,9 @@ const slots=()=>store.get('slots',{});
 const custSlots=()=>{const s=slots();return Object.keys(s).filter(k=>k[0]==='c'&&s[k]&&s[k].label).sort().map(k=>[k,'📍',s[k].label])};
 const slotLabel=k=>{const x=SLOTS.find(y=>y[0]===k)||custSlots().find(y=>y[0]===k);return x?x[2]:''};
 function slotHtml(){const s=slots(),cs=custSlots();
-  return SLOTS.map(([k,ic,n])=>s[k]?'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+n+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>'
-    :'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b></span>').join('')
-   +cs.map(([k,ic,n])=>'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+esc(n)+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>').join('')
+  const set=SLOTS.filter(x=>s[x[0]]).concat(cs),empty=SLOTS.filter(x=>!s[x[0]]);
+  return set.map(([k,ic,n])=>'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+esc(n)+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>').join('')
+   +empty.map(([k,,n])=>'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b></span>').join('')
    +(cs.length<10?'<span class="fav slot add"><b data-sadd="new">＋ Přidat místo</b></span>':'')}
 
 function renderFavs(){const f=store.get('favs',[]);
