@@ -17,5 +17,11 @@
     { "name": "RL_RUNS",  "namespace_id": "3102", "simple": { "limit": 30, "period": 60 } },
     { "name": "RL_BOARD", "namespace_id": "3103", "simple": { "limit": 60, "period": 60 } }
   ],
+  // vlastní doména (koupená u Cloudflare) + www; adresa *.workers.dev zůstává
+  "routes": [
+    { "pattern": "stihnuto.app", "custom_domain": true },
+    { "pattern": "www.stihnuto.app", "custom_domain": true }
+  ],
+  "workers_dev": true,
   "observability": { "enabled": true }
 }
