@@ -752,7 +752,7 @@ li.sel{background:#0b6bcb22}
 .segs .sg>div>b{font-weight:700;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.segs small{font-size:12.5px;color:var(--mute)}
 .cn .gobtn{width:100%;font-weight:800}
 .mic{flex:none;background:none!important;border:0!important;font-size:20px;padding:4px 6px!important;min-height:40px}.mic.on{animation:micp 1s infinite}@keyframes micp{50%{opacity:.35}}
-.fav.slot b{font-weight:800}.fav.slot.add{opacity:.75;border-style:dashed}
+.fav.slot b{font-weight:800}#res .slotnm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;cursor:default}#res .slotnm label{display:flex;flex-direction:column;font-size:13px;font-weight:700;flex:1 1 160px}#res .slotnm input{font:inherit;font-size:17px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:4px}#res .slotnm .snb{font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#0b6bcb;color:#fff}#res .slotnm .snb.g{background:transparent;color:inherit;border:1px solid var(--line)}#res .slotnm small{flex-basis:100%;opacity:.7}.fav.slot.add{opacity:.75;border-style:dashed}
 li.hero2{display:block!important;list-style:none;margin:6px 4px 10px;padding:14px 14px 12px;border-radius:20px;background:var(--pc);color:var(--pi);box-shadow:0 6px 18px rgba(15,23,32,.18)}
 li.hero2::before{display:none!important}
 .hero2 .h1{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;opacity:.92}
@@ -1366,7 +1366,9 @@ $('sf').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').va
   try{const j=await geocode(q);
     $('res').innerHTML=j.length?j.map((x,i)=>'<li data-i="'+i+'">'+esc(x.display_name)+'</li>').join(''):'<li>Nic nenalezeno – klepněte do mapy.</li>';
     $('res').onclick=ev=>{const li=ev.target.closest('li[data-i]');if(!li)return;const x=j[+li.dataset.i];$('res').innerHTML='';$('q').value='';
-      if(S.assign){const k=S.assign;saveSlot(k,{lat:+x.lat,lon:+x.lon,name:(x.name||x.display_name.split(',')[0]).replace(/ \(ukázka\)$/,'')});goSlot(k);return}
+      if(S.assign){const k=S.assign,nm=(x.name||x.display_name.split(',')[0]).replace(/ \(ukázka\)$/,'');
+        if(k==='new'){nameSlot({lat:+x.lat,lon:+x.lon,name:nm});return}
+        saveSlot(k,{lat:+x.lat,lon:+x.lon,name:nm});goSlot(k);return}
       if(S.mode==='spojeni'){connFromPoint(+x.lat,+x.lon);return}
       if(S.mode==='spoj'){fastTo({name:(x.name||x.display_name.split(',')[0]).replace(/ \(ukázka\)$/,''),lat:+x.lat,lon:+x.lon});return}
       setDest(x.lat,x.lon,x.display_name.split(',').slice(0,2).join(','),false,true);smap.setView([+x.lat,+x.lon],16)}}
@@ -1375,9 +1377,13 @@ $('sf').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').va
 /* rychlé cíle */
 const SLOTS=[['home','🏠','Domů'],['work','💼','Práce'],['school','🎒','Škola']];
 const slots=()=>store.get('slots',{});
-function slotHtml(){const s=slots();
+const custSlots=()=>{const s=slots();return Object.keys(s).filter(k=>k[0]==='c'&&s[k]&&s[k].label).sort().map(k=>[k,'📍',s[k].label])};
+const slotLabel=k=>{const x=SLOTS.find(y=>y[0]===k)||custSlots().find(y=>y[0]===k);return x?x[2]:''};
+function slotHtml(){const s=slots(),cs=custSlots();
   return SLOTS.map(([k,ic,n])=>s[k]?'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+n+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>'
-    :'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b></span>').join('')}
+    :'<span class="fav slot add"><b data-sadd="'+k+'">＋ '+n+'</b></span>').join('')
+   +cs.map(([k,ic,n])=>'<span class="fav slot"><b data-slot="'+k+'">'+ic+' '+esc(n)+'</b><span data-sd="'+k+'" aria-label="Zrušit">×</span></span>').join('')
+   +(cs.length<10?'<span class="fav slot add"><b data-sadd="new">＋ Přidat místo</b></span>':'')}
 
 function renderFavs(){const f=store.get('favs',[]);
   $('favs').innerHTML=slotHtml()+f.map((x,i)=>'<span class="fav"><b data-i="'+i+'">★ '+esc(x.name)+'</b><span data-d="'+i+'" aria-label="Smazat">×</span></span>').join('')||''}
@@ -1978,16 +1984,26 @@ async function refreshTrip(){
 
 /* ================= PRO SPĚCHAJÍCÍ: teď kolem mě, rychlá místa, hlas, nejlepší volba ================= */
 function goSlot(k){const s=slots()[k];if(!s){askSlot(k);return}if(S.mode!=='spoj')setMode('spoj');fastTo({name:s.name,lat:s.lat,lon:s.lon})}
-function askSlot(k){const n=(SLOTS.find(x=>x[0]===k)||[])[2]||'';S.assign=k;if(S.mode!=='spoj')setMode('spoj');
-  $('q').value='';$('q').placeholder='Adresa – '+n;$('q').focus();$('res').innerHTML='<li>Napište adresu pro „'+esc(n)+'“ a vyberte ji ze seznamu.</li>'}
-function saveSlot(k,p){const s=slots();s[k]={lat:+p.lat,lon:+p.lon,name:p.name};store.set('slots',s);S.assign=null;$('q').placeholder='Nejrychleji kam?';renderFavs()}
+function askSlot(k){const n=k==='new'?'nové místo':slotLabel(k);S.assign=k;if(S.mode!=='spoj')setMode('spoj');
+  $('q').value='';$('q').placeholder='Adresa – '+n;$('q').focus();
+  $('res').innerHTML='<li>'+(k==='new'?'Napište, kam často jezdíte (např. Kolín, nádraží), vyberte ze seznamu a místo si pojmenujte.':'Napište adresu pro „'+esc(n)+'“ a vyberte ji ze seznamu.')+'</li>'}
+function saveSlot(k,p){const s=slots();s[k]=Object.assign({},s[k]&&s[k].label?{label:s[k].label}:{},p.label?{label:p.label}:{},{lat:+p.lat,lon:+p.lon,name:p.name});
+  store.set('slots',s);S.assign=null;$('q').placeholder='Nejrychleji kam?';renderFavs()}
+/* vlastní pojmenované místo (např. Kolín) */
+function nameSlot(p){S.assign=null;$('q').placeholder='Nejrychleji kam?';
+  $('res').innerHTML='<li class="slotnm"><label>Název místa<input id="slotNm" maxlength="20" value="'+esc(p.name.slice(0,20))+'"></label><button id="slotOk" class="snb">Uložit</button><button id="slotNo" class="snb g">Zrušit</button><small>'+esc(p.name)+'</small></li>';
+  const inp=$('slotNm');inp.focus();inp.select();
+  const ok=()=>{const l=inp.value.trim()||p.name;const k='c'+Date.now().toString(36);saveSlot(k,{lat:p.lat,lon:p.lon,name:p.name,label:l.slice(0,20)});$('res').innerHTML='';goSlot(k)};
+  $('slotOk').onclick=ok;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};$('slotNo').onclick=()=>{$('res').innerHTML=''}}
 
 /* hlasové zadání cíle */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function voiceIn(){if(!SR)return;try{const r=new SR();r.lang='cs-CZ';r.interimResults=false;r.maxAlternatives=1;$('mic').classList.add('on');
   r.onresult=e=>{const t=(e.results[0][0].transcript||'').trim();$('q').value=t;const n=norm(t);
     const sk=/domu|domov/.test(n)?'home':/prace|praci/.test(n)?'work':/skol/.test(n)?'school':null;
-    if(sk&&slots()[sk]&&n.split(' ').length<=3){goSlot(sk);return}$('sf').requestSubmit()};
+    if(sk&&slots()[sk]&&n.split(' ').length<=3){goSlot(sk);return}
+    const cs=custSlots().find(([k,,l])=>{const m=norm(l);return m&&(n===m||n.includes(m))});if(cs&&n.split(' ').length<=4){goSlot(cs[0]);return}
+    $('sf').requestSubmit()};
   r.onend=()=>$('mic').classList.remove('on');r.onerror=()=>$('mic').classList.remove('on');r.start()}catch(e){$('mic').classList.remove('on')}}
 
 /* teď kolem mě: odjezdy ze zastávek v okolí po otevření, bez klepání */
@@ -2358,7 +2374,7 @@ function seedDemoRuns(){ // smyšlené běhy pro ukázku – trasy po skutečný
     const date=Date.now()-days*864e5;const r={id:date,date,stop:T[t][2],line:ln,head:hd,dep:date+margin*1000,status:st,dur,dist:Math.round(dist),avg,maxV:+(avg*1.35).toFixed(1),margin,trace:encPoly(path),sim:true};r.pts=scoreOf(r);out.push(r)}
   store.set('runs',out)}
 if(qp.get('view')==='vysledky')setTimeout(openStats,50);
-if(['home','work','school'].includes(qp.get('go'))){S.goSlot=qp.get('go');S.mode='spoj'}
+if(['home','work','school'].includes(qp.get('go'))||/^c[0-9a-z]+$/.test(qp.get('go')||'')){S.goSlot=qp.get('go');S.mode='spoj'}
 if(SR){$('mic').classList.remove('hidden');$('mic').addEventListener('click',voiceIn)}
 setTimeout(flushRuns,3000);
 
