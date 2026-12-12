@@ -1,0 +1,21 @@
+{
+  // Cloudflare Workers: stránky z public/ + API žebříčku (src/worker.mts)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stihnu-to",
+  "main": "src/worker.mts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [
+    { "binding": "ZEBRICEK", "id": "c27a30fb003d469bbe3d0c7639334f61" }
+  ],
+  "ratelimits": [
+    { "name": "RL_REG",   "namespace_id": "3101", "simple": { "limit": 5,  "period": 60 } },
+    { "name": "RL_RUNS",  "namespace_id": "3102", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_BOARD", "namespace_id": "3103", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

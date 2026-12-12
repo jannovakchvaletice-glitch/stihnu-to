@@ -17,11 +17,12 @@ Do žebříčku se posílá jen přezdívka a čísla o doběhu (zastávka, link
 
 ## Struktura
 - `public/` – aplikace (statické soubory)
-- `netlify/functions/` – API žebříčku (`/api/register`, `/api/runs`, `/api/board`, `/api/me`)
-- `lib/` – jádro žebříčku (úložiště Netlify Blobs)
+- `src/worker.mts` – Cloudflare Worker: API žebříčku (`/api/register`, `/api/runs`, `/api/board`, `/api/me`), ostatní požadavky obsluhují statické soubory z `public/`
+- `lib/core.mts` – jádro žebříčku nezávislé na hostingu (na Cloudflare úložiště KV)
+- `netlify/` – původní verze funkcí pro Netlify (už se nepoužívá)
 - `test/` – testy jádra: `npm test`
 
-Nasazení: Netlify s napojením na tento repozitář (publikuje se `public/`, funkce z `netlify/functions/`).
+Nasazení: Cloudflare Workers s napojením na tento repozitář (Workers Builds, `npx wrangler deploy` podle `wrangler.jsonc`).
 
 ## Licence
 MIT

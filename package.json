@@ -4,7 +4,15 @@
   "type": "module",
   "description": "Stihnu to? – průběžně ukazuje, zda stihnete spoj a jak rychle musíte jít. Veřejný žebříček dobíhání.",
   "license": "MIT",
-  "scripts": { "test": "node --experimental-strip-types test/core.test.mts" },
-  "dependencies": { "@netlify/blobs": "^11.1.12" },
-  "devDependencies": { "@netlify/functions": "^6.1.2" }
+  "scripts": {
+    "test": "node --experimental-strip-types test/core.test.mts",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^6.1.2",
+    "wrangler": "^4.173.1"
+  }
 }
