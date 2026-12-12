@@ -736,9 +736,9 @@ li.sel{background:#0b6bcb22}
 .cform .sw{flex:0 0 46px;padding:0;font-size:20px}
 .conns li.cn{display:grid;grid-template-columns:58px 1fr;grid-template-rows:auto auto;column-gap:10px;row-gap:4px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;border-left:6px solid var(--pc,#999)}
 .conns li.cn.gone{opacity:.45}
-.cn .boost{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:7px 9px;margin-top:2px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);border:1px solid color-mix(in srgb,var(--acc) 32%,transparent);cursor:pointer}
+.cn .boost,.deps li.d .boost{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:7px 9px;margin-top:2px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);border:1px solid color-mix(in srgb,var(--acc) 32%,transparent);cursor:pointer}
 .cn .boost:active{background:color-mix(in srgb,var(--acc) 18%,transparent)}.cn .boost .bz{font-weight:800;color:var(--acc)}.cn .boost .bm{flex-basis:100%;color:var(--mute)}
-.cn .boost.wait,.cn .boost.no{background:none;border:0;padding:0;color:var(--mute);cursor:default}
+.deps li.d .boost{grid-column:1/-1}.deps li.d .boost .bz{font-weight:800;color:var(--acc)}.deps li.d .boost .bm{flex-basis:100%;color:var(--mute)}.deps li.d .boost.wait,.deps li.d .boost.no,.cn .boost.wait,.cn .boost.no{background:none;border:0;padding:0;color:var(--mute);cursor:default}
 .cn .boost.on{outline:2px solid #e8590c;background:color-mix(in srgb,#e8590c 10%,transparent)}
 .conns li.cn.sel{background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .cn .fst{margin-left:auto;font:800 11px/1 Manrope,sans-serif;letter-spacing:.04em;text-transform:uppercase;background:#1f9d55;color:#fff;padding:4px 8px;border-radius:999px}
@@ -1651,7 +1651,7 @@ function chooseStop(st){
   stopLayer=L.layerGroup().addTo(smap);L.circleMarker([st.lat,st.lon],{radius:10,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false}).bindTooltip(st.name,{permanent:true,direction:'top',className:'stl',offset:[0,-9]}).addTo(stopLayer);
   depData={st};S.dest={lat:st.lat,lon:st.lon,name:st.name};store.set('dest',S.dest);if(dMk){dMk.remove();dMk=null}showDest();S.prev=null;routePreview();
   ul.innerHTML='<li class="hd">Načítám odjezdy: '+esc(st.name)+'…</li>';showBoard();
-  if(S.here)getRoute(S.here.slice(),[st.lat,st.lon]).then(r=>{if(depData&&depData.st===st){depData.route=r;renderBoard()}})}
+  if(S.here)getRoute(S.here.slice(),[st.lat,st.lon]).then(r=>{if(depData&&depData.st===st){depData.route=r;renderBoard();boardBoosts()}})}
 const depF=()=>store.get('depf','all');
 function renderBoard(){const ul=$('deps');if(!depData||!depData.deps)return;const f=depF(),st=depData.st,now=Date.now(),res=num('res2',1)*60;
   const dist=S.here?(depData.route?remain(depData.route,S.here,[st.lat,st.lon]).rem:hav(S.here,[st.lat,st.lon])*1.25):null;
@@ -1661,13 +1661,48 @@ function renderBoard(){const ul=$('deps');if(!depData||!depData.deps)return;cons
   ul.innerHTML='<li class="hd"><span style="flex:1 1 100%">Odjezdy z okolí '+esc(st.name)+(dist!=null?' · pěšky '+fmtKm(dist):'')+' – klepněte na spoj</span><button data-act="nearre">← Kolem mě</button>'+(has('vlak')&&depData.deps.some(d=>kindOf(d.mode)!=='vlak')?btn('all','Vše')+btn('vlak','Vlaky')+btn('bus','Autobusy a MHD'):'')+'</li>'+
     (vis.length?vis.slice(0,25).map(({d,i})=>{const k=dist==null?null:classify(dist,(d.ms-now)/1000-res),C=k?CL[k.c]:null;
       let extra='';if(k&&k.c===0&&k.slack>60)extra='vyraz nejpozději '+hhmm(now+k.slack*1000);else if(k&&k.c>0&&k.c<5)extra=fmtV(k.need);
-      return '<li class="d'+(k&&k.c===5?' gone':'')+(S.pick&&S.pick.i===i?' sel':'')+'" data-i="'+i+'" style="--pc:'+(C?C.c:'transparent')+'"><span class="t">'+hhmm(d.ms)+(d.delay>0?'<small>+'+d.delay+'</small>':'')+'</span>'+badge(d.line,d.mode)+
-        '<div class="hw"><div class="hs">'+esc(d.head||'')+'</div>'+(C?'<div class="sub2"><span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span> '+esc(extra)+'</div>':'')+'</div><span class="pl">'+(d.track?'nást. '+esc(d.track):'')+'</span></li>'}).join('')
+      const bh=boardBoostHtml(depData,d);
+      return '<li class="d'+(k&&k.c===5&&!bh.includes('data-bb')?' gone':'')+(S.pick&&S.pick.i===i?' sel':'')+'" data-i="'+i+'" style="--pc:'+(C?C.c:'transparent')+'"><span class="t">'+hhmm(d.ms)+(d.delay>0?'<small>+'+d.delay+'</small>':'')+'</span>'+badge(d.line,d.mode)+
+        '<div class="hw"><div class="hs">'+esc(d.head||'')+'</div>'+(C?'<div class="sub2"><span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span> '+esc(extra)+'</div>':'')+'</div><span class="pl">'+(d.track?'nást. '+esc(d.track):'')+'</span>'+bh+'</li>'}).join('')
       :'<li class="hd">Žádné odjezdy tohoto druhu v nejbližší době.</li>')}
+/* urychlení MHD i u odjezdů ze zvolené zastávky: spoj, na který pěšky nedojdu → MHD z mé polohy sem */
+const dKey=d=>d.trip+'|'+d.sched;
+function boardDist(D){const st=D.st;return D.route?remain(D.route,S.here,[st.lat,st.lon]).rem:hav(S.here,[st.lat,st.lon])*1.25}
+function bWalk(D,st){const r=D.routes[st.id];return r?remain(r,S.here,[st.lat,st.lon]).rem:hav(S.here,[st.lat,st.lon])*1.3}
+async function boardBoosts(){
+  const D=depData;if(!boostOn()||!D||!D.deps||!S.here||D.boosting)return;D.boost=D.boost||{};D.routes=D.routes||{};D.boosting=true;
+  try{let n=0;const res=num('res2',1)*60,f=depF();
+    for(const d of D.deps){if(n>=3||depData!==D)break;const now=Date.now(),key=dKey(d);
+      if(key in D.boost||d.ms<now+3*60000)continue;if(f!=='all'&&(f==='vlak')!==(kindOf(d.mode)==='vlak'))continue;
+      const dist=boardDist(D),k=classify(dist,(d.ms-now)/1000-res);if(k.c<3)continue; // chůzí to jde
+      n++;D.boost[key]=null;renderBoard();let best=false;
+      try{const st=D.st,to={id:d.stopId||st.id,name:d.stopName||st.name,lat:d.lat??st.lat,lon:d.lon??st.lon};
+        const list=(await apiPlanBy({lat:S.here[0],lon:S.here[1]},to,d.ms-BOOST_GAP)).filter(b=>b.end<=d.ms-BOOST_GAP+30000&&b.dep>Date.now()+30000&&b.trip!==d.trip&&hav([b.from.lat,b.from.lon],[to.lat,to.lon])>300);
+        const seen=new Set(),cand=[];for(const b of list){const kk=b.line+'|'+b.sched;if(!seen.has(kk)){seen.add(kk);cand.push(b)}}
+        for(const b of cand.slice(0,4)){if(!D.routes[b.from.id])try{D.routes[b.from.id]=await getRoute(S.here.slice(),[b.from.lat,b.from.lon])}catch(e){}}
+        const t=Date.now(),sc=cand.map(b=>({b,k:classify(bWalk(D,b.from),(b.dep-t)/1000-res)})).filter(o=>o.k.c<5&&(o.k.c<k.c||bWalk(D,o.b.from)<dist*.4));
+        sc.sort((a,b)=>a.k.c-b.k.c||a.b.transfers-b.b.transfers||b.b.dep-a.b.dep);best=sc[0]?sc[0].b:false}catch(e){best=false}
+      D.boost[key]=best;if(depData===D)renderBoard()}}
+  finally{D.boosting=false}}
+function boardBoostHtml(D,d){
+  if(!boostOn()||!D.boost||!(dKey(d) in D.boost))return'';const b=D.boost[dKey(d)],sn=shortN(D.st.name);
+  if(b===null)return'<div class="boost wait">⚡ Hledám MHD na '+esc(sn)+'…</div>';
+  if(!b)return'<div class="boost no">MHD na '+esc(sn)+' včas nedojede.</div>';
+  const now=Date.now(),k=classify(bWalk(D,b.from),(b.dep-now)/1000-num('res2',1)*60);if(k.c===5)return'<div class="boost no">MHD na '+esc(sn)+' už nestihnete.</div>';
+  const C=CL[k.c],rez=Math.round((d.ms-b.end)/60000);
+  return'<div class="boost" data-bb="'+esc(dKey(d))+'"><span class="bz">⚡ Urychlit MHD</span>'+b.chain.map((c,i)=>badge(c,(b.modes||[])[i])).join('<span class="ar">→</span>')+
+    '<b>'+hhmm(b.dep)+(b.delay>0?' <small>+'+b.delay+'</small>':'')+'</b><span>ze zastávky '+esc(shortN(b.from.name))+'</span>'+
+    '<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span>'+
+    '<span class="bm">na '+esc(sn)+' v '+hhmm(b.end)+' · na přestup '+rez+' min'+(b.transfers?' · '+b.transfers+' '+pl(b.transfers,'přestup','přestupy','přestupů'):'')+' · klepnutím vyrazíte</span></div>'}
+function boardBoostGo(key){const D=depData;if(!D||!D.boost)return;const b=D.boost[key],d=D.deps.find(x=>dKey(x)===key);if(!b||!d||b.dep<Date.now()-30000)return;
+  const st=D.st,rt=D.routes[b.from.id],segs=[{me:true,walk:true,from:{name:'Moje poloha',lat:S.here[0],lon:S.here[1]},to:b.from,coords:rt?rt.coords:null}];
+  let on=false;for(const sg of (b.segs||[])){if(!on&&sg.walk)continue;on=true;segs.push({...sg,role:'boost',col:sg.walk?COL.walk:COL.boost})}
+  segs.push({agency:d.agency,mode:d.mode,line:d.line,head:d.head,from:{id:d.stopId||st.id,name:d.stopName||st.name,lat:d.lat??st.lat,lon:d.lon??st.lon},to:{name:d.head||''},dep:d.ms,arr:d.ms,trip:d.trip,track:d.track,role:'main',col:COL.main});
+  setPick(b,b.from,{arr:b.end,toName:d.stopName||st.name,chain:b.chain,then:{line:d.line,dep:d.ms,to:d.head||'',track:d.track},bo:b,segs});begin(false)}
 async function showBoard(){
   const ul=$('deps'),st=depData.st;ul.innerHTML='<li class="hd">Načítám odjezdy: '+esc(st.name)+'…</li>';
   try{const deps=(await apiBoard(st,40)).filter(d=>d.ms>Date.now()-60000);depData.deps=deps;
-    renderBoard()
+    renderBoard();boardBoosts()
     if(S.dest&&S.dest.name==='Bod na mapě'){S.dest.name=st.name;store.set('dest',S.dest);showDest()}}
   catch(e){ul.innerHTML='<li class="hd">Odjezdy se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 function setPick(x,stop,extra){ // x: odjezd nebo spojení v jednotném tvaru
@@ -1677,7 +1712,8 @@ function setPick(x,stop,extra){ // x: odjezd nebo spojení v jednotném tvaru
 $('deps').addEventListener('click',e=>{const g2=e.target.closest('[data-go2]');if(g2&&NEAR&&!depData){nearGo(+g2.dataset.go2.slice(1));return}
   const ln=e.target.closest('li.d[data-n]');if(ln&&NEAR&&!depData){nearGo(+ln.dataset.n);return}
   const sc=e.target.closest('li.stc');if(sc&&S.stopCand){chooseStop(S.stopCand[+sc.dataset.c]);return}const ab=e.target.closest('[data-act]');if(ab){if(ab.dataset.act==='nearre'){depData=null;clearStops();nearNow(true);return}if(ab.dataset.act==='near')nearestDeps();else if(ab.dataset.act==='planhere'){$('cTo').value=S.planTo.name;S.toPick=S.planTo;setMode('spojeni');findConns()}return}
-  const fb=e.target.closest('[data-f]');if(fb){store.set('depf',fb.dataset.f);renderBoard();return}const li=e.target.closest('li.d');if(!li||!depData||!depData.deps)return;const d=depData.deps[+li.dataset.i];
+  const fb=e.target.closest('[data-f]');if(fb){store.set('depf',fb.dataset.f);renderBoard();boardBoosts();return}
+  const bb=e.target.closest('[data-bb]');if(bb){boardBoostGo(bb.dataset.bb);return}if(e.target.closest('.boost'))return;const li=e.target.closest('li.d');if(!li||!depData||!depData.deps)return;const d=depData.deps[+li.dataset.i];
   if(d.ms<Date.now()-30000)return;setPick(d,{id:d.stopId,name:d.stopName,lat:d.lat,lon:d.lon});S.pick.i=+li.dataset.i;markPick();begin(false)});
 function markPick(){document.querySelectorAll('#deps li.d').forEach(li=>li.classList.toggle('sel',!!S.pick&&+li.dataset.i===S.pick.i))}
 
@@ -1913,7 +1949,7 @@ function listClick(e){const P=curP();if(!P)return;const g2=e.target.closest('[da
   if(P.sel&&P.sel.k===cKey(x)&&P.sel.v===v&&!P.sel.auto){P.sel=null;clearItMap()}else{P.sel={k:cKey(x),v};showSel(P)}
   renderConns(P);if(P.sel){const el=ulOf(P).querySelector('li.cn.sel');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 $('conns').addEventListener('click',listClick);$('fast').addEventListener('click',listClick);
-setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps)renderBoard();else if(NEAR){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
+setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps){renderBoard();boardBoosts()}else if(NEAR){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
 
 /* ================= NEJRYCHLEJI KAM? (karta Mapa): cíl → spojení z místa, kde stojím ================= */
 function closeFast(){S.fast=null;S.assign=null;$('q').placeholder='Nejrychleji kam?';clearItMap();$('fast').classList.add('hidden');$('fast').innerHTML='';if(dMk){dMk.remove();dMk=null}
