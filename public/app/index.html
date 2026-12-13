@@ -945,6 +945,12 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .board li.me{outline:2px solid var(--acc);outline-offset:-2px}
 .meh{grid-template-columns:repeat(3,minmax(0,1fr))}.meh .nick{grid-column:1/-1;text-align:left;font-weight:800;font-size:16px;margin-bottom:2px}
 .empty{padding:16px;text-align:center;color:var(--mute);background:var(--card);border-radius:18px}
+.bugbtn{font-size:20px;line-height:1;padding:0;width:44px;height:44px;justify-content:center;opacity:.9}
+.bugdlg{position:fixed;inset:0;z-index:3000;background:rgba(10,15,25,.45);display:flex;align-items:flex-end;justify-content:center}
+.bugdlg.hidden{display:none}
+.bugbox{background:var(--bg,#fff);color:inherit;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.25)}
+.bugbox h3{margin:0 0 4px;font-size:20px}.bugbox textarea,.bugbox input:not([type=checkbox]){width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--card);color:inherit}
+.bugbox .row{display:flex;gap:8px;margin-top:8px}.bugbox .row button{flex:1;min-height:48px}
 </style>
 </head>
 <body>
@@ -953,6 +959,17 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
   <div class="seg"><button id="mSpoj" class="on">Mapa</button><button id="mConn">Spojení</button><button id="mTren">Výsledky</button></div>
   <button class="gear" id="setOpen" aria-label="Nastavení"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 2l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 3-2 1.7a7 7 0 0 1 0 1.9l2 1.7-1.7 3-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6a7 7 0 0 1-1.7-.9l-2.5.9-1.7-3 2-1.7a7 7 0 0 1 0-1.9l-2-1.7 1.7-3 2.5.9c.5-.4 1.1-.7 1.7-.9l.5-2.6ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/></svg></button>
 </header>
+<div id="bugDlg" class="bugdlg hidden" role="dialog" aria-modal="true" aria-labelledby="bugH">
+  <div class="bugbox">
+    <h3 id="bugH">🐞 Chyba nebo nápad</h3>
+    <p class="hint">Co nefungovalo, co vás zdrželo, co by se hodilo? Poznámku si přečte autor aplikace.</p>
+    <textarea id="bugTxt" maxlength="2000" rows="5" placeholder="Např.: U zastávky Hlouška ukazuje špatný odjezd linky 801…"></textarea>
+    <input id="bugCon" maxlength="120" placeholder="Kontakt pro odpověď (nepovinné)">
+    <label class="chk"><input type="checkbox" id="bugMeta" checked> Přiložit technické údaje (verze, prohlížeč, režim – bez polohy)</label>
+    <div class="row"><button id="bugX" type="button">Zavřít</button><button id="bugSend" class="pri" type="button">Odeslat</button></div>
+    <p class="hint" id="bugMsg" aria-live="polite"></p>
+  </div>
+</div>
 <div class="demo hidden" id="demoBar"><span><b>Ukázka</b> · smyšlená poloha a jízdní řád</span><button id="demoMe">📍 Přesunout mě</button></div>
 
 <!-- ============ DOMŮ ============ -->
@@ -2302,6 +2319,24 @@ function addVehBtn(map){const c=L.control({position:'topright'});c.onAdd=()=>{co
 function addMeBtn(map){const c=L.control({position:'topright'});c.onAdd=()=>{const b=L.DomUtil.create('button','vbtn mebtn');b.type='button';b.setAttribute('aria-label','Moje poloha');
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3.1A8 8 0 0 1 19.9 11H23v2h-3.1A8 8 0 0 1 13 19.9V23h-2v-3.1A8 8 0 0 1 4.1 13H1v-2h3.1A8 8 0 0 1 11 4.1Zm1 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></svg>';
   L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>centerMe(map));return b};c.addTo(map)}
+/* ================= BUG LOG: poznámky uživatelů ================= */
+function addBugBtn(map){const c=L.control({position:'topright'});c.onAdd=()=>{const b=L.DomUtil.create('button','vbtn bugbtn');b.type='button';
+  b.setAttribute('aria-label','Nahlásit chybu nebo poznámku');b.title='Nahlásit chybu nebo poznámku';b.textContent='🐞';
+  L.DomEvent.disableClickPropagation(b);b.addEventListener('click',bugOpen);return b};c.addTo(map)}
+function bugOpen(){$('bugMsg').textContent='';$('bugDlg').classList.remove('hidden');$('bugTxt').value=store.get('bugDraft','');setTimeout(()=>$('bugTxt').focus(),50)}
+function bugClose(){$('bugDlg').classList.add('hidden')}
+async function bugSend(){const t=$('bugTxt').value.trim();if(t.length<3){$('bugMsg').textContent='Napište prosím alespoň pár slov.';return}
+  const meta=$('bugMeta').checked?{ver:typeof APP_VER!=='undefined'?APP_VER:'',mode:S.mode,demo:!!DEMO,ua:navigator.userAgent.slice(0,200),scr:screen.width+'×'+screen.height,
+    pwa:matchMedia('(display-mode: standalone)').matches,on:navigator.onLine}:null;
+  $('bugSend').disabled=true;$('bugMsg').textContent='Odesílám…';
+  try{const r=await fetch('/api/feedback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:t,contact:$('bugCon').value.trim(),meta})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Chyba '+r.status);
+    store.set('bugDraft','');$('bugTxt').value='';$('bugMsg').textContent='Děkujeme, poznámka byla odeslána.';setTimeout(bugClose,1600)}
+  catch(e){store.set('bugDraft',t);$('bugMsg').textContent='Odeslání se nezdařilo'+(e.message?' ('+e.message+')':'')+'. Text zůstal uložený, zkuste to později.'}
+  finally{$('bugSend').disabled=false}}
+$('bugX').addEventListener('click',bugClose);$('bugSend').addEventListener('click',bugSend);
+$('bugDlg').addEventListener('click',e=>{if(e.target.id==='bugDlg')bugClose()});
+$('bugTxt').addEventListener('input',()=>store.set('bugDraft',$('bugTxt').value));
 function centerMe(map){const go=()=>{if(!S.here)return;const z=Math.max(map.getZoom(),16),off=map===smap?Math.min(sheetPx(),$('home').clientHeight*.7)/2:0;
   map.setView(map.unproject(map.project(S.here,z).add([0,off]),z),z,{animate:true})};
   if(DEMO||map!==smap){go();return}
@@ -2310,7 +2345,7 @@ function centerMe(map){const go=()=>{if(!S.here)return;const z=Math.max(map.getZ
 function syncVehBtn(){const on=$('vehOn').checked,bus=$('vehBus').checked,ic=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+KICO[k]+'</svg>';
   vbtns.forEach(b=>{b.classList.toggle('on',on);b.innerHTML=!on?ic('vlak')+'<span>Spoje vyp.</span>':bus?ic('vlak')+ic('bus')+'<span>Všechny spoje</span>':ic('vlak')+'<span>Vlaky</span>';
     b.title=!on?'Zobrazit vlaky':bus?'Skrýt spoje':'Zobrazit i autobusy a MHD'})}
-const VH=vehLayer(smap);addVehBtn(smap);addMeBtn(smap);
+const VH=vehLayer(smap);addVehBtn(smap);addMeBtn(smap);addBugBtn(smap);
 setInterval(()=>{const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
   if(home){VH.draw();if(Date.now()-VH.last>30000)VH.fetch()}
   if(run&&VRM){VRM.draw();if(Date.now()-VRM.last>30000)VRM.fetch()}},1000);
@@ -2460,7 +2495,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='32';$('verNo').textContent=APP_VER;
+const APP_VER='33';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}

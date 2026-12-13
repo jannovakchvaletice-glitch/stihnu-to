@@ -10,7 +10,8 @@ interface KV {
   list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
-interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL }
+interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL;
+  ADMIN_TOKEN?: string; ADMIN_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
 function kvStore(kv: KV): Store {
@@ -38,7 +39,47 @@ async function limited(rl: RL | undefined, req: Request, name: string) {
   try { const { success } = await rl.limit({ key: name + ":" + (req.headers.get("cf-connecting-ip") ?? "?") }); return !success } catch { return false }
 }
 
+// ---- bug log (poznámky uživatelů) ----
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+function same(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0 }
+async function isAdmin(req: Request, env: Env) {
+  const t = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim(); if (!t) return false;
+  if (env.ADMIN_TOKEN && same(t, env.ADMIN_TOKEN)) return true;
+  if (env.ADMIN_HASH) return same(hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), env.ADMIN_HASH.toLowerCase());
+  return false;
+}
+const clip = (v: unknown, n: number) => typeof v === "string" ? v.slice(0, n) : typeof v === "number" || typeof v === "boolean" ? v : undefined;
+async function feedback(req: Request, env: Env, m: string): Promise<Response> {
+  const kv = env.ZEBRICEK;
+  if (m === "POST") {
+    if (await limited(env.RL_FB, req, "fb")) return json({ error: "Příliš mnoho zpráv, zkuste to za chvíli." }, 429);
+    let b: any; try { b = await req.json() } catch { return json({ error: "Neplatný požadavek." }, 400) }
+    const text = typeof b?.text === "string" ? b.text.trim().slice(0, 2000) : "";
+    if (text.length < 3) return json({ error: "Prázdná zpráva." }, 400);
+    const meta: Record<string, unknown> = {};
+    if (b?.meta && typeof b.meta === "object") for (const k of ["ver", "mode", "demo", "ua", "scr", "pwa", "on"]) { const v = clip(b.meta[k], 200); if (v !== undefined) meta[k] = v }
+    const at = Date.now(), id = (9e15 - at).toString().padStart(16, "0") + "-" + crypto.randomUUID().slice(0, 8); // novější první
+    const country = (req as any).cf?.country ?? null;
+    await kv.put("fb:" + id, JSON.stringify({ id, at, text, contact: typeof b?.contact === "string" ? b.contact.trim().slice(0, 120) : "", meta, country }));
+    return json({ ok: true }, 201);
+  }
+  if (await limited(env.RL_ADM, req, "adm")) return json({ error: "Příliš mnoho pokusů." }, 429);
+  if (!(await isAdmin(req, env))) return json({ error: "Nepřihlášeno." }, 401);
+  if (m === "DELETE") {
+    const id = new URL(req.url).searchParams.get("id") ?? ""; if (!/^[0-9]{16}-[0-9a-f]{8}$/.test(id)) return json({ error: "Špatné id." }, 400);
+    await kv.delete("fb:" + id); return json({ deleted: true });
+  }
+  if (m === "GET") {
+    const keys: string[] = []; let cursor: string | undefined;
+    do { const r = await kv.list({ prefix: "fb:", cursor }); r.keys.forEach(k => keys.push(k.name)); cursor = r.list_complete || keys.length >= 500 ? undefined : r.cursor } while (cursor);
+    const items = (await Promise.all(keys.slice(0, 500).map(k => kv.get(k, "json")))).filter(Boolean);
+    return json({ count: items.length, items });
+  }
+  return json({ error: "Nepodporováno." }, 405);
+}
+
 async function api(req: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/api/feedback") return feedback(req, env, req.method);
   const s = kvStore(env.ZEBRICEK), m = req.method;
   if (path === "/api/register" && m === "POST") {
     if (await limited(env.RL_REG, req, "reg")) return json({ error: "Příliš mnoho pokusů, zkuste to za chvíli." }, 429);
