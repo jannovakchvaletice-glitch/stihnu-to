@@ -1207,7 +1207,7 @@ function demoRoute(a,b){ // trasa s jedním zalomením, jako by vedla po ulicíc
   const mid=[(a[0]+b[0])/2+(b[1]-a[1])*.12,(a[1]+b[1])/2-(b[0]-a[0])*.12];return [a,mid,b]}
 
 /* ================= stav ================= */
-const S={mode:store.get('mode','spoj'),dest:store.get('dest',null),here:null,acc:null,prev:null,prevFrom:null,pick:null,
+const S={mode:'spoj',dest:null,here:null,acc:null,prev:null,prevFrom:null,pick:null,
   route:null,routing:false,lastRoute:0,timer:null,watch:null,v:null,hist:[],samples:[],lastLvl:-1,nLvl:null,nT:0,sKey:'',sT:0,done:false,sim:false,wake:null,
   conn:null,demoMove:false};
 const qp=new URLSearchParams(location.search);if(['spoj','spojeni'].includes(qp.get('mode')))S.mode=qp.get('mode');if(S.mode==='trenink')S.mode='spoj';
@@ -2450,7 +2450,7 @@ function demoApiSync(path,opt){
 /* ================= start ================= */
 const lc=store.get('conn',null);
 if(lc){$('cFrom').value=lc.from||'';$('cTo').value=lc.to||''}else if(DEMO){$('cFrom').value='Kutná Hora, hlavní nádraží';$('cTo').value='Praha'}
-if(DEMO&&!S.dest)S.dest={lat:49.96195,lon:15.30065,name:'Kutná Hora, hlavní nádraží'};
+
 if(S.dest){showDestMarker()}
 showDest();setMode(S.mode);locate();
 // po otevření: „Teď kolem mě“ (afterLocate), ne tabule naposledy zvolené zastávky
@@ -2460,7 +2460,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='31';$('verNo').textContent=APP_VER;
+const APP_VER='32';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
