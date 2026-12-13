@@ -1070,6 +1070,7 @@ li.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
     <label class="chk"><input type="checkbox" id="demoChk"> Ukázkový režim (smyšlená data)</label>
   </div>
   <a href="/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa ↗</a>
+  <p class="hint" id="verLine" style="text-align:center;margin:-4px 0 10px">Verze <b id="verNo"></b> · <a href="#" id="updChk" style="color:var(--acc);font-weight:700">Zkontrolovat aktualizaci</a> <span id="updMsg"></span></p>
   
   <p class="hint" style="text-align:center;margin:-6px 0 12px"><a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">Zdrojový kód na GitHubu</a> · licence MIT</p>
   <button id="simBtn" style="width:100%;margin-bottom:8px">Vyzkoušet nanečisto (simulace)</button>
@@ -1227,7 +1228,7 @@ $('voiceTest').addEventListener('click',()=>say('Přidej. Potřebuješ osm kilom
 function learnInfo(){const h=store.get('learnLog',null);if(h)$('learnInfo').textContent='Naposledy upřesněno '+h+'.'}
 learnInfo();
 function view(id){['home','run','settings','calib','stats'].forEach(v=>$(v).classList.toggle('hidden',v!==id));
-  document.querySelector('header').classList.toggle('hidden',id==='run');$('demoBar').classList.toggle('hidden',!DEMO||id!=='home');if(id==='home')setTimeout(layoutTop,60)}
+  document.querySelector('header').classList.toggle('hidden',id==='run');$('demoBar').classList.toggle('hidden',!DEMO||id!=='home');if(id==='home')setTimeout(layoutTop,60);if(id==='home'&&window.__updP)setTimeout(()=>location.reload(),400)}
 $('setOpen').addEventListener('click',()=>view('settings'));
 $('setBack').addEventListener('click',()=>view('home'));
 
@@ -2458,7 +2459,32 @@ setTimeout(()=>VH.fetch(),DEMO?1200:400);
 function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit navádění a přejít na hlavní stranu?'))return;
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
+const APP_VER='31';$('verNo').textContent=APP_VER;
+const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
+const running=()=>!$('run').classList.contains('hidden');
+function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
+async function checkUpd(manual){
+  if(manual)$('updMsg').textContent='– kontroluji…';
+  let nv=null;try{const t=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();nv=(t.match(/stihnu(?:-game)?-v(\d+)/)||[])[1]}catch(e){}
+  if(!nv){if(manual)$('updMsg').textContent='– nelze ověřit (offline?)';return}
+  if(+nv<=+APP_VER){if(manual)$('updMsg').textContent='– máte nejnovější verzi';return}
+  if(manual)$('updMsg').textContent='– stahuji verzi '+nv+'…';
+  const r=await swReg();if(r){try{await r.update()}catch(e){}
+    setTimeout(()=>{if(!updPending)applyUpd()},4000)} // pojistka, kdyby nepřišel controllerchange
+  else applyUpd()}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)applyUpd()});
+  setTimeout(()=>checkUpd(false),5000);setInterval(()=>{if(document.visibilityState==='visible')checkUpd(false)},30*60e3)}
+$('updChk').addEventListener('click',e=>{e.preventDefault();checkUpd(true)});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){hidAt=Date.now();return}
+  if(updPending&&!running()){location.reload();return}
+  if(!hidAt)return;const away=Date.now()-hidAt;hidAt=0;
+  if(location.protocol==='https:'&&!inFrame)checkUpd(false);
+  // po delší pauze obnovit odjezdy kolem mě (aplikace v telefonu zůstává otevřená na pozadí)
+  if(away>120e3&&!running()&&S.mode==='spoj'&&!S.fast&&!depData)nearNow(true)});
 }
 </script>
 </body>

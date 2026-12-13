@@ -1,0 +1,12 @@
+/app/sw.js
+  Cache-Control: no-cache
+/app/
+  Cache-Control: no-cache
+/app/index.html
+  Cache-Control: no-cache
+/app/manifest.json
+  Cache-Control: no-cache
+/game/sw.js
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
