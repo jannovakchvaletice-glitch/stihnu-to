@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vývoj a novinky – Stihnu to?</title>
+<meta name="description" content="Co je nového v aplikaci Stihnu to? – přehled verzí a změn oproti předchozí verzi.">
+<meta name="theme-color" content="#0f1720">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#0f1720;--mute:#5f6b77;--line:#e3e7ec;--acc:#2457f5;--dark:#0f1720;--g:#1f9d55}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.6 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Barlow Condensed",Manrope,system-ui,sans-serif;line-height:1.05;margin:0;letter-spacing:-.01em}
+a{color:var(--acc)}
+.wrap{max-width:820px;margin:0 auto;padding:0 20px}
+.top{position:sticky;top:0;z-index:20;background:rgba(15,23,32,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.top .wrap{display:flex;align-items:center;gap:12px;height:58px}
+.brand{color:#fff;text-decoration:none;font:800 21px/1 "Barlow Condensed",sans-serif}
+.top nav{margin-left:auto;display:flex;gap:4px}
+.top nav a{color:#c9d3dd;text-decoration:none;font-weight:700;font-size:14px;padding:8px 11px;border-radius:999px}
+.top nav a.cta{background:var(--acc);color:#fff}
+.hero{background:var(--dark);color:#fff;padding:40px 0 34px}
+.hero h1{font-size:clamp(38px,8vw,58px)}
+.hero p{color:#c9d3dd;margin:10px 0 0;max-width:620px}
+main{padding:26px 0 50px}
+.ver{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin:0 0 16px}
+.vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.vh h2{font-size:30px}
+.vh .d{color:var(--mute);font-weight:700;font-size:14px}
+.vh .new{background:var(--g);color:#fff;font:800 12px/1 Manrope,sans-serif;padding:5px 9px;border-radius:999px;letter-spacing:.04em}
+.ver ul{margin:6px 0 0;padding-left:20px}
+.ver li{margin:4px 0}
+.ver li b{font-weight:800}
+.tag{display:inline-block;font:800 11px/1.4 Manrope,sans-serif;padding:1px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.t-n{background:#e3f5ea;color:#146c3a}.t-z{background:#e6edff;color:#1c3fb4}.t-o{background:#fff1d6;color:#7a4a00}
+.hint{background:#e6edff;border-radius:16px;padding:14px 16px;margin:0 0 20px;font-size:15px}
+h3.grp{font-size:24px;margin:28px 0 12px}
+footer{background:var(--dark);color:#9aa7b4;padding:24px 0;font-size:14px}
+footer a{color:#c9d3dd}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/">Stihnu to?</a>
+  <nav><a href="/">Úvod</a><a class="cta" href="/app/">Otevřít aplikaci</a></nav>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <h1>Vývoj a novinky</h1>
+  <p>Co se v aplikaci změnilo oproti předchozí verzi. Číslo verze, kterou máte v telefonu, najdete v aplikaci v Nastavení (⚙) úplně dole.</p>
+</div></section>
+
+<main><div class="wrap">
+  <div class="hint"><b>Jak získat novou verzi:</b> nainstalovaná aplikace se aktualizuje sama, když ji otevřete nebo vytáhnete z pozadí. Pokud nová verze nenaskočí, aplikaci úplně zavřete a otevřete znovu, nebo v Nastavení klepněte na „Zkontrolovat aktualizaci“.</div>
+
+  <p style="margin:0 0 14px;font-size:14px;color:var(--mute)"><span class="tag t-n">NOVÉ</span>nová funkce <span class="tag t-z">ZMĚNA</span>úprava stávající funkce <span class="tag t-o">OPRAVA</span>oprava chyby</p>
+
+  <article class="ver"><div class="vh"><h2>Verze 47</h2><span class="d">15. 12. 2026</span><span class="new">AKTUÁLNÍ</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Stránka <b>Vývoj a novinky</b> (tato) s přehledem změn; v aplikaci na ni vede odkaz „Co je nového“ v Nastavení.</li>
+      <li><span class="tag t-o">OPRAVA</span>Odkaz „O aplikaci“ z nainstalované aplikace už neotevírá znovu aplikaci, ale představení na stihnuto.app.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 46</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span><b>Měření doběhu až po vystoupení z MHD.</b> Při navádění lze zvolit „Jedu ještě MHD – měřit až po vystoupení“ a měření spustit tlačítkem „Vystoupil jsem – start měření“.</li>
+      <li><span class="tag t-n">NOVÉ</span>Aplikace sama pozná jízdu vozidlem (nad 20 km/h) a měření pozastaví; po vystoupení a chůzi ho zase spustí. Jízda tramvají či autobusem se tak nezapočítá do výsledků.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 45</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-o">OPRAVA</span>Stejný vlak rozdělený v datech na dva úseky (falešný „přestup“, např. v Praze-Libni) se zobrazí jako jeden úsek bez přestupu.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Osobní, spěšné vlaky a rychlíky v Praze a Středočeském kraji se považují za spoje v PID, i když v datech PID nejsou (např. R 1415 Praha – Kolín). Ex, IC, EC, RJ a další dálkové vlaky ne.</li>
+      <li><span class="tag t-n">NOVÉ</span>„Nejrychleji kam?“ ukáže šedě i rychlejší spojení, která už nestihnete – aby bylo jasné, proč zmizela.</li>
+      <li><span class="tag t-o">OPRAVA</span>U závěrečné chůze do cíle se už nezobrazuje nápis „END“.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 44</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Pod časem odjezdu je i <b>čas v cíli</b> (▸ 12:06).</li>
+      <li><span class="tag t-z">ZMĚNA</span>Spojení jsou seřazená podle příjezdu do cíle, ne podle odjezdu – nově i v plánovači Spojení.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 43</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>U vlaků se zobrazuje <b>číslo a název vlaku</b> (např. „vlak č. 9511“) v odjezdech, spojeních, při navádění i na zamykací obrazovce.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 42</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>U každého spojení je vidět, zda je <b>celá cesta v PID</b>, nebo jen zčásti, a v detailu, na které spoje je potřeba jízdenka dopravce.</li>
+      <li><span class="tag t-n">NOVÉ</span>Tlačítko <b>„Jen PID“</b> – nabízí jen spojení, na která platí jízdenka PID. Volba se pamatuje.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Když je celá cesta v PID, nabídne se jen nákup jízdenky v aplikaci PID Lítačka.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 41</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-z">ZMĚNA</span><b>Chytřejší vyhledávání míst.</b> Zvládne i kombinaci názvu a ulice (např. „Městský soud v Praze Spálená“) a výsledky řadí podle shody a vzdálenosti.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 40</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-o">OPRAVA</span>Úvodní stránka stihnuto.app se už v telefonu s nainstalovanou aplikací neotevírá jako aplikace. Aplikace patří výhradně pod stihnuto.app/app/.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 39</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span><b>Sdílení výsledku</b> po doběhnutí (odkud, kam, za kolik, body, zda jste stihli) a sdílení jednotlivých doběhů i souhrnu ve Výsledcích.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Odkaz „O aplikaci“ v Nastavení vede na stihnuto.app.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 38</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Při navádění je velkým písmem vidět <b>zastávka, na kterou běžíte</b>.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Na zamčeném telefonu se stav (stihnu / nestihnu, zbývající čas, vzdálenost) přepočítává průběžně, ne jen jednou za minutu; hlášení při spěchu každých 30 s.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 36–37</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span><b>Skutečné GPS polohy vozidel PID</b> (Praha a Středočeský kraj) se štítkem „GPS“. U ostatních spojů poloha dopočtená z jízdního řádu a zpoždění.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 34–35</h2><span class="d">15. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-z">ZMĚNA</span>Čas odjezdu: černě podle jízdního řádu, vedle červeně zpoždění a pod tím skutečný čas.</li>
+      <li><span class="tag t-n">NOVÉ</span>Klepnutím na číslo linky (⌖) se mapa přesune na místo, kde spoj právě je.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Zelená karta v „Teď kolem mě“ se jmenuje „Nejbližší odjezd“.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 33</h2><span class="d">13. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Brouk 🐞 na mapě – nahlášení chyby nebo nápadu přímo z aplikace.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>Verze 31–32</h2><span class="d">13. 12. 2026</span></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Nainstalovaná aplikace se aktualizuje sama; číslo verze v Nastavení.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Po spuštění se vždy otevře Mapa s vaší polohou a „Teď kolem mě“, bez poslední hledané trasy.</li>
+    </ul></article>
+
+  <h3 class="grp">Starší změny</h3>
+
+  <article class="ver"><div class="vh"><h2>12. 12. 2026</h2></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Vlastní pojmenovaná místa („+ Přidat místo“, např. Kolín); Domů, Práce a Škola lze smazat; nevyplněná místa se řadí na konec.</li>
+      <li><span class="tag t-n">NOVÉ</span>Klepnutím na „Stihnu to?“ vlevo nahoře se vrátíte na hlavní stranu aplikace.</li>
+      <li><span class="tag t-z">ZMĚNA</span>Aplikace běží na vlastní adrese stihnuto.app.</li>
+      <li><span class="tag t-n">NOVÉ</span>Urychlení přes MHD i v odjezdech po klepnutí na zastávku.</li>
+      <li><span class="tag t-n">NOVÉ</span>Pro spěchající: „Teď kolem mě“, rychlá místa Domů / Práce / Škola, hlasové zadání cíle, odpočet „vyraz do“, plán B při nestihnutí, hlášení při zamčeném telefonu.</li>
+    </ul></article>
+
+  <article class="ver"><div class="vh"><h2>6. 12. 2026</h2></div>
+    <ul>
+      <li><span class="tag t-n">NOVÉ</span>Odkazy na nákup jízdenek u dopravců (PID Lítačka, České dráhy, RegioJet, Leo Express, Arriva).</li>
+      <li><span class="tag t-n">NOVÉ</span>Mapa provozu Kutné Hory.</li>
+      <li><span class="tag t-n">NOVÉ</span>„Nejrychleji kam?“ z místa, kde stojíte, barevná trasa a rozpis cesty v plánovači.</li>
+      <li><span class="tag t-n">NOVÉ</span>Urychlení trasy přes MHD, když spoj pěšky nestihnete.</li>
+      <li><span class="tag t-n">NOVÉ</span>První veřejná verze aplikace a veřejný žebříček dobíhání.</li>
+    </ul></article>
+</div></main>
+
+<footer><div class="wrap">Stihnu to? · <a href="/">Úvod</a> · <a href="/app/">Otevřít aplikaci</a> · Chybu nebo nápad pošlete přes brouka 🐞 v aplikaci.</div></footer>
+</body>
+</html>

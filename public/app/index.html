@@ -1110,7 +1110,7 @@ em.arrT{display:block;font-style:normal;font:700 13px/1.25 Manrope,system-ui,san
     <label class="chk"><input type="checkbox" id="demoChk"> Ukázkový režim (smyšlená data)</label>
   </div>
   <a href="https://stihnuto.app/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa (stihnuto.app) ↗</a>
-  <p class="hint" id="verLine" style="text-align:center;margin:-4px 0 10px">Verze <b id="verNo"></b> · <a href="#" id="updChk" style="color:var(--acc);font-weight:700">Zkontrolovat aktualizaci</a> <span id="updMsg"></span></p>
+  <p class="hint" id="verLine" style="text-align:center;margin:-4px 0 10px">Verze <b id="verNo"></b> · <a href="#" id="updChk" style="color:var(--acc);font-weight:700">Zkontrolovat aktualizaci</a> · <a href="https://stihnuto.app/vyvoj/" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">Co je nového</a> <span id="updMsg"></span></p>
   
   <p class="hint" style="text-align:center;margin:-6px 0 12px"><a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">Zdrojový kód na GitHubu</a> · licence MIT</p>
   <button id="simBtn" style="width:100%;margin-bottom:8px">Vyzkoušet nanečisto (simulace)</button>
@@ -2665,7 +2665,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='46';$('verNo').textContent=APP_VER;
+const APP_VER='47';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
