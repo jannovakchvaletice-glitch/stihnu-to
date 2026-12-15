@@ -961,6 +961,10 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
 .runstop{margin:6px 0 2px;line-height:1.15}.runstop small{display:block;font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.04em;font-weight:700}.runstop b{display:block;font:800 24px/1.15 Manrope,system-ui,sans-serif;word-break:break-word}
 #stHist li{position:relative}#stHist .shr{position:absolute;right:6px;top:6px;min-height:36px;min-width:36px;padding:0;border-radius:10px;font-size:16px;background:var(--card);border:1px solid var(--line)}
 #stHist li>div{padding-right:40px}
+.pidc{display:inline-block;margin-left:6px;font:700 11.5px/1.2 Manrope,sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.pidc.ok{background:#e3f5ea;color:#146c3a}.pidc.mix{background:#fff1d6;color:#7a4a00}
+.pidb{margin:10px 0 6px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.35}.pidb b{display:block;margin-bottom:2px}.pidb small{display:block;margin-top:4px;opacity:.8}
+.pidb.ok{background:#e3f5ea;color:#0f4f2b}.pidb.mix{background:#fff1d6;color:#5c3800}.pidb.no{background:var(--card);border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -1824,7 +1828,8 @@ function drawConnMap(st){
 const CL=[{t:'V klidu chůzí',c:'#1f9d55'},{t:'Rychlou chůzí',c:'#5c9e2e'},{t:'Klusem',c:'#e0a100',i:'#1b1300'},{t:'Během',c:'#e8590c'},{t:'Sprintem',c:'#d62828'},{t:'Nestihnu',c:'#8a939b'}];
 function classify(dist,tLeft){const vw=vW(),vr=vR();if(tLeft<=0)return{c:5};const need=dist/tLeft*3.6;
   const c=need<=vw?0:need<=Math.max(vw*1.3,6.5)?1:need<=(vw+vr)/2+.5?2:need<=vr?3:need<=vr*1.35?4:5;return{c,need,slack:tLeft-dist/(vw/3.6)}}
-const onlyDirect=()=>store.get('direct',false);
+const onlyDirect=()=>store.get('direct',false),onlyPid=()=>store.get('onlyPid',false);
+const pidOk=x=>!onlyPid()||!!(pidOf(x.segs)||{}).all;
 /* ---- URYCHLENÍ TRASY: spoj z B, na který pěšky nedojdu → MHD od mé polohy (A) na B ---- */
 const boostOn=()=>store.get('boost',true),BOOST_GAP=60000; // min. čas na přestup z MHD na spoj
 const cKey=x=>x.trip+'|'+x.sched;
@@ -1835,7 +1840,7 @@ function walkClass(st,dep,P){const d=walkDist(P||curP(),st);if(d==null)return nu
 async function connBoosts(){
   if(!boostOn()||!S.conn||!S.here||S.conn.boosting)return;const c0=S.conn;c0.boosting=true;
   try{let n=0;const now=Date.now();
-    for(const x of c0.its){if(n>=3||S.conn!==c0)break;const key=cKey(x);if(key in c0.boost||x.dep<now+3*60000||(onlyDirect()&&x.transfers))continue;
+    for(const x of c0.its){if(n>=3||S.conn!==c0)break;const key=cKey(x);if(key in c0.boost||x.dep<now+3*60000||(onlyDirect()&&x.transfers)||!pidOk(x))continue;
       const k=walkClass(x.from,x.dep,c0);if(!k||k.c<3)continue; // chůzí to jde – MHD netřeba; od „Během“ výš nabídnout pohodlnější cestu
       n++;c0.boost[key]=null;renderConns(c0);
       let best=null;
@@ -1926,10 +1931,23 @@ const TIX=[
   [/české dráhy|ceske drahy|^čd\b|^cd\b/i,'České dráhy','https://www.cd.cz/eshop/'],
   [/pid|pražská integrovaná|ropid|dopravní podnik hl/i,'PID Lítačka',PID_APP]];
 function ticketsOf(segs){const out=[],seen=new Set(),add=(n,u)=>{if(!seen.has(n)){seen.add(n);out.push([n,u])}};
+  {const p=pidOf(segs);if(p&&p.all)return[['PID Lítačka',PID_APP]]}
   for(const s of segs){if(s.walk)continue;const a=String(s.agency||''),pid=/PID/.test(String(s.trip||''));
     const m=TIX.find(t=>t[0].test(a));if(m)add(m[1],m[2]);if(pid&&!(m&&m[1]==='PID Lítačka'))add('PID Lítačka',PID_APP);
     if(!m&&!pid&&a)add(a,'https://idos.cz/')}
   if(!out.length)add('IDOS','https://idos.cz/');return out}
+/* platí na celou cestu jízdenka PID? Úsek je v PID, pokud spoj pochází z dat PID (ID spoje „…PID_…“) nebo ho provozuje PID */
+const segPid=s=>/PID_/.test(String(s.trip||''))||/^[SLU]\d{1,3}$/.test(String(s.line||'').replace(/\s+/g,''))||/(^|\W)pid(\W|$)|pražská integrovaná|ropid/i.test(String(s.agency||''));
+function pidOf(segs){const r=(segs||[]).filter(s=>!s.walk&&!s.me&&s.line!=null);if(!r.length)return null;const non=r.filter(s=>!segPid(s));
+  return{all:!non.length,none:non.length===r.length,non}}
+function pidChip(segs){const p=pidOf(segs);if(!p||p.none)return'';
+  return p.all?'<span class="pidc ok">🎫 celá cesta v PID</span>':'<span class="pidc mix">🎫 PID jen zčásti</span>'}
+function pidBox(segs){const p=pidOf(segs);if(!p)return'';
+  if(p.all)return'<div class="pidb ok"><b>✅ Celá cesta je v PID</b><span>Stačí jízdenka PID (Lítačka) pro příslušná pásma.</span></div>';
+  const list=p.non.map(s=>esc((s.line||'spoj')+(s.agency?' ('+s.agency+')':''))).join(', ');
+  if(p.none)return'<div class="pidb no"><b>Cesta není v PID</b><span>Jízdenku kupte u dopravce: '+list+'.</span></div>';
+  return'<div class="pidb mix"><b>⚠️ Celá cesta není v PID</b><span>Mimo PID podle jízdního řádu: '+list+'. Na tento úsek je potřeba jízdenka dopravce; na ostatní úseky platí PID.</span>'+
+    '<small>U vlaků, které jedou i v PID, data nemusí být úplná – ověřte v aplikaci PID Lítačka.</small></div>'}
 function tixHtml(segs){const t=ticketsOf(segs);
   return'<div class="tix"><span>🎫 Koupit jízdenku:</span>'+t.map(([n,u])=>'<a href="'+u+'" target="_blank" rel="noopener">'+esc(n)+(u==='https://idos.cz/'&&n!=='IDOS'?' (IDOS)':'')+' ↗</a>').join('')+
     (t.some(x=>x[0]==='PID Lítačka')&&t.length>1?'<small>V oblasti PID platí jízdenky PID i ve vlacích zapojených do PID.</small>':'')+'</div>'}
@@ -1950,7 +1968,7 @@ function detHtml(P,x,v){ // rozpis úseků vybrané cesty
       '<small>'+(s.role==='boost'&&!P.fast?'⚡ urychlení · ':'')+(s.head?'směr '+esc(s.head)+' · ':'')+(s.stops?s.stops+' '+pl(s.stops,'zastávka','zastávky','zastávek')+' · ':'')+fmtDur(s.arr-s.dep)+(s.track?' · nást. '+esc(s.track):'')+'</small>'+
       '<small>→ <b>'+esc(s.to.name||'')+'</b> '+hhmm(s.arr)+'</small></div></li>';prevArr=s.arr});
   const end=x.end||x.arr;h+='<li class="sg end"><span class="st">'+hhmm(end)+'</span><div><b>Cíl: '+esc(P.to.name)+'</b></div></li></ol>';
-  const f=v==='boost'?P.boost[cKey(x)]:x;h+=tixHtml(segs);
+  const f=v==='boost'?P.boost[cKey(x)]:x;h+=pidBox(segs)+tixHtml(segs);
   h+='<button class="pri gobtn" data-go="'+v+'">VYRAZIT · '+esc(f.line)+' v '+hhmm(f.dep)+'</button></div>';return h}
 function walkRow(P,now,fast){
   if(!P.walk)return'';const d=P.walk.total,wt=d/(vW()/3.6)*1000,rt=d/(vR()/3.6)*1000,on=P.sel&&P.sel.v==='walk';
@@ -1959,14 +1977,14 @@ function walkRow(P,now,fast){
 function renderConns(P){
   P=P||curP();if(!P||P!==curP())return;const ul=ulOf(P);ul.classList.remove('hidden');
   const now=Date.now(),res=num('res2',1)*60,isF=P===S.fast;
-  let rows=P.its.filter(x=>x.dep>now-60000&&(!onlyDirect()||x.transfers===0)).map(x=>({x,k:S.here?walkClass(x.from,x.dep,P):null}));
-  let h='<li class="hd"><span style="flex:1">'+(isF?'Spojení z místa, kde jste':esc(P.from.name)+' → '+esc(P.to.name))+'</span><button data-act="direct"'+(onlyDirect()?' class="pri"':'')+'>Jen přímé</button>'+
+  let rows=P.its.filter(x=>x.dep>now-60000&&(!onlyDirect()||x.transfers===0)&&pidOk(x)).map(x=>({x,k:S.here?walkClass(x.from,x.dep,P):null}));
+  let h='<li class="hd"><span style="flex:1">'+(isF?'Spojení z místa, kde jste':esc(P.from.name)+' → '+esc(P.to.name))+'</span><button data-act="direct"'+(onlyDirect()?' class="pri"':'')+'>Jen přímé</button><button data-act="pid"'+(onlyPid()?' class="pri"':'')+' title="Jen spojení, na která platí jízdenka PID">Jen PID</button>'+
     (isF?'':'<button data-act="boost"'+(boostOn()?' class="pri"':'')+' title="Když spoj pěšky nestihnete, najít MHD na výchozí stanici">⚡ MHD</button>')+'<button data-act="reload">Obnovit</button>'+(isF?'<button data-act="close" aria-label="Zavřít">✕</button>':'')+'</li>';
   let walkAt=-1;
   if(isF){rows=rows.filter(r=>!r.k||r.k.c<5);const E=x=>x.end||x.arr;
     rows=rows.filter(r=>!rows.some(o=>o!==r&&E(o.x)<=E(r.x)&&o.x.dep>=r.x.dep&&(E(o.x)<E(r.x)||o.x.dep>r.x.dep))).sort((a,b)=>E(a.x)-E(b.x));
     if(P.walk&&(P.walk.total<=6000||!rows.length)){const we=now+P.walk.total/(vW()/3.6)*1000;walkAt=rows.findIndex(r=>(r.x.end||r.x.arr)>we);if(walkAt<0)walkAt=rows.length}}
-  if(!rows.length&&!P.walk)h+='<li class="hd">'+(isF?'Spojení, které by se dalo stihnout, jsem nenašel.':'Žádné spoje k zobrazení')+(onlyDirect()?' (zkuste vypnout „Jen přímé“)':'')+'</li>';
+  if(!rows.length&&!P.walk)h+='<li class="hd">'+(isF?'Spojení, které by se dalo stihnout, jsem nenašel.':'Žádné spoje k zobrazení')+(onlyDirect()?' (zkuste vypnout „Jen přímé“)':'')+(onlyPid()?' (zkuste vypnout „Jen PID“)':'')+'</li>';
   const items=rows.slice(0,isF?12:20).map(({x,k},i)=>{const C=k?CL[k.c]:null,key=cKey(x),selM=P.sel&&P.sel.k===key;
     const pill=C?'<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span> ':'';
     let extra='';if(k&&k.c===0&&k.slack>60)extra=' · vyraz nejpozději '+hhmm(now+k.slack*1000);else if(k&&k.c>0&&k.c<5)extra=' · '+fmtV(k.need);
@@ -1978,7 +1996,7 @@ function renderConns(P){
       '<span class="t">'+tm(x.dep,x.delay)+'</span>'+
       '<div class="top">'+chain+'<span class="hs">'+esc(x.transfers?'':x.head||'')+'</span>'+(isF&&i===0&&walkAt!==0?'<span class="fst">Nejrychleji</span>':'')+'</div>'+
       '<div class="sub2">'+pill+'<span>'+info+' · '+(x.transfers?x.transfers+' '+pl(x.transfers,'přestup','přestupy','přestupů')+' ('+esc(x.xfer.map(shortN).join(', '))+')':'přímý')+
-      (x.track?' · nást. '+esc(x.track):'')+esc(extra+otherSt)+'</span></div>'+bh+(selM?detHtml(P,x,P.sel.v):'')+'</li>'});
+      (x.track?' · nást. '+esc(x.track):'')+esc(extra+otherSt)+'</span>'+pidChip(x.segs)+'</div>'+bh+(selM?detHtml(P,x,P.sel.v):'')+'</li>'});
   if(isF&&P.walk&&(P.walk.total<=6000||!rows.length))items.splice(walkAt,0,walkRow(P,now,walkAt===0));
   if(isF&&rows.length&&walkAt!==0){const {x,k}=rows[0];if(k)h=heroHtml({chain:x.chain.map((c,j)=>badge(c,(x.modes||[])[j])).join('<span class="ar">→</span>'),dep:x.dep,delay:x.delay,k,track:x.track,from:shortN(x.from.name),end:x.end||x.arr,go:'f'+cKey(x)})+h}
   h+=items.join('');
@@ -1986,7 +2004,7 @@ function renderConns(P){
   h+='<li class="hd">Data: Transitous (CIS JŘ, PID a další otevřená data). Zpoždění jen u dopravců, kteří je poskytují.</li>';
   ul.innerHTML=h;goLabel()}
 function autoSel(P){if(!P)return;const now=Date.now();
-  const rows=P.its.filter(x=>x.dep>now&&(!onlyDirect()||x.transfers===0)).map(x=>({x,k:walkClass(x.from,x.dep,P)})).filter(r=>!r.k||r.k.c<5);
+  const rows=P.its.filter(x=>x.dep>now&&(!onlyDirect()||x.transfers===0)&&pidOk(x)).map(x=>({x,k:walkClass(x.from,x.dep,P)})).filter(r=>!r.k||r.k.c<5);
   if(P===S.fast){rows.sort((a,b)=>(a.x.end||a.x.arr)-(b.x.end||b.x.arr));const we=P.walk&&(P.walk.total<=6000||!rows.length)?now+P.walk.total/(vW()/3.6)*1000:Infinity;
     P.sel=rows[0]&&(rows[0].x.end||rows[0].x.arr)<we?{k:cKey(rows[0].x),v:'main',auto:true}:P.walk?{v:'walk',auto:true}:null}
   else P.sel=rows[0]?{k:cKey(rows[0].x),v:'main',auto:true}:null;
@@ -1995,7 +2013,7 @@ const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+' min':
 function listClick(e){const P=curP();if(!P)return;const g2=e.target.closest('[data-go2]');
   if(g2){const x=findIt(P,g2.dataset.go2.slice(1));if(!x||x.dep<Date.now()-30000)return;P.sel={k:cKey(x),v:'main'};setPick(x,x.from,{arr:x.end||x.arr,toName:P.to.name,chain:x.chain,segs:planSegs(P,x,'main'),final:P.to});renderConns(P);begin(false);return}
   const b=e.target.closest('[data-act]');
-  if(b){const a=b.dataset.act;if(a==='direct'){store.set('direct',!onlyDirect());renderConns(P);if(P===S.conn)connBoosts()}else if(a==='boost'){store.set('boost',!boostOn());renderConns(P);connBoosts()}
+  if(b){const a=b.dataset.act;if(a==='direct'){store.set('direct',!onlyDirect());renderConns(P);if(P===S.conn)connBoosts()}else if(a==='pid'){store.set('onlyPid',!onlyPid());renderConns(P);if(P===S.conn)connBoosts()}else if(a==='boost'){store.set('boost',!boostOn());renderConns(P);connBoosts()}
     else if(a==='reload'){P===S.fast?fastTo(P.to):findConns()}else if(a==='more'){P===S.fast?fastTo(P.to,true):findConns(true)}else if(a==='close')closeFast();return}
   if(e.target.closest('.det')&&!e.target.closest('[data-go]'))return;
   const li=e.target.closest('li.cn');if(!li)return;
@@ -2599,7 +2617,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='41';$('verNo').textContent=APP_VER;
+const APP_VER='42';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
