@@ -147,13 +147,22 @@ async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   if (q.length < 2) return json([]);
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
   if (cache) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
-  const words = q.split(/\s+/);
-  const tries: Promise<GH[]>[] = [photon(q, lat, lon).catch(() => []), nominatim(q, lat, lon).catch(() => [])];
-  // „Městský soud v Praze Spálená“ → zkusit i „Městský soud v Praze, Spálená“ (název + ulice)
-  if (words.length >= 3) tries.push(nominatim(words.slice(0, -1).join(" ") + ", " + words[words.length - 1], lat, lon).catch(() => []));
-  const all = (await Promise.all(tries)).flat();
-  for (const x of all) { x.score = matchScore(q, x.display_name) * 10 + (x.src === "photon" ? .5 : 0) + (/amenity|office|building|tourism|shop|leisure|railway|public_transport/.test(x.kind) ? .3 : 0)
-    - (lat != null && lon != null ? Math.min(3, hv(lat, lon, x.lat, x.lon) / 100000) : 0) }
+  const words = q.split(/\s+/).filter(Boolean), sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const score = (x: GH) => matchScore(q, x.display_name) * 10 + (x.src === "photon" ? .5 : 0) + (/amenity|office|building|tourism|shop|leisure|railway|public_transport/.test(x.kind) ? .3 : 0)
+    - (lat != null && lon != null ? Math.min(3, hv(lat, lon, x.lat, x.lon) / 100000) : 0);
+  // 1. kolo: celý dotaz (Nominatim max. 1 dotaz za sekundu → zde jen jeden)
+  let all = (await Promise.all([photon(q, lat, lon).catch(() => []), nominatim(q, lat, lon).catch(() => [])])).flat();
+  // 2. kolo, když nic neobsahuje všechna slova: „název + ulice/místo“ → hledat zvlášť název a zvlášť poslední slovo/slova a upřednostnit shodu v blízkosti
+  if (words.length >= 2 && !all.some(x => matchScore(q, x.display_name) >= 1)) {
+    const extra: GH[] = [], near: { k: number; pts: GH[] }[] = [];
+    for (const k of [1, 2]) { if (words.length - k < 1) break;
+      const head = words.slice(0, -k).join(" "), tail = words.slice(-k).join(" ");
+      const [h, t] = await Promise.all([photon(head, lat, lon).catch(() => []), photon(tail, lat, lon).catch(() => [])]);
+      extra.push(...h); near.push({ k, pts: t }) }
+    await sleep(1100); extra.push(...await nominatim(words.slice(0, -1).join(" "), lat, lon).catch(() => []));
+    for (const x of extra) { const t = near.find(n => n.pts.some(p => hv(p.lat, p.lon, x.lat, x.lon) < 400)); if (t) { x.display_name += " · poblíž: " + words.slice(-t.k).join(" "); (x as any).bonus = 6 } }
+    all = all.concat(extra) }
+  for (const x of all) x.score = score(x) + ((x as any).bonus ?? 0);
   all.sort((a, b) => b.score - a.score);
   const out: GH[] = []; for (const x of all) { if (out.some(y => hv(x.lat, x.lon, y.lat, y.lon) < 80)) continue; out.push(x); if (out.length >= 8) break }
   const body = JSON.stringify(out.map(x => ({ name: x.name, display_name: x.display_name, lat: x.lat, lon: x.lon, src: x.src })));
