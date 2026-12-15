@@ -3,8 +3,8 @@
   "short_name": "Stihnu to?",
   "description": "Průběžně ukazuje, zda stihnete vlak či jiný spoj a jak rychle musíte jít.",
   "lang": "cs",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/app/",
+  "scope": "/app/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#14202b",
@@ -27,7 +27,7 @@
     {
       "name": "Domů – nejrychleji",
       "short_name": "Domů",
-      "url": "./?go=home",
+      "url": "/app/?go=home",
       "icons": [
         {
           "src": "icon-192.png",
@@ -38,7 +38,7 @@
     {
       "name": "Do práce – nejrychleji",
       "short_name": "Práce",
-      "url": "./?go=work",
+      "url": "/app/?go=work",
       "icons": [
         {
           "src": "icon-192.png",
@@ -49,7 +49,7 @@
     {
       "name": "Do školy – nejrychleji",
       "short_name": "Škola",
-      "url": "./?go=school",
+      "url": "/app/?go=school",
       "icons": [
         {
           "src": "icon-192.png",
@@ -60,7 +60,7 @@
     {
       "name": "Mapa",
       "short_name": "Mapa",
-      "url": "./?mode=spoj",
+      "url": "/app/?mode=spoj",
       "icons": [
         {
           "src": "icon-192.png",
@@ -71,7 +71,7 @@
     {
       "name": "Spojení",
       "short_name": "Spojení",
-      "url": "./?mode=spojeni",
+      "url": "/app/?mode=spojeni",
       "icons": [
         {
           "src": "icon-192.png",
@@ -82,7 +82,7 @@
     {
       "name": "Výsledky",
       "short_name": "Výsledky",
-      "url": "./?view=vysledky",
+      "url": "/app/?view=vysledky",
       "icons": [
         {
           "src": "icon-192.png",
@@ -90,5 +90,6 @@
         }
       ]
     }
-  ]
+  ],
+  "id": "/app/"
 }
