@@ -959,6 +959,8 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
 .vloc::after{content:'⌖';font-size:12px;color:var(--mute);margin-left:3px}.hero2 .vloc::after{color:inherit;font-size:16px;opacity:.85}
 .veh.gps b::after{content:'GPS';margin-left:4px;font:800 9px/1 Manrope,sans-serif;background:#1f9d55;color:#fff;border-radius:4px;padding:1px 3px;vertical-align:middle}
 .runstop{margin:6px 0 2px;line-height:1.15}.runstop small{display:block;font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.04em;font-weight:700}.runstop b{display:block;font:800 24px/1.15 Manrope,system-ui,sans-serif;word-break:break-word}
+#stHist li{position:relative}#stHist .shr{position:absolute;right:6px;top:6px;min-height:36px;min-width:36px;padding:0;border-radius:10px;font-size:16px;background:var(--card);border:1px solid var(--line)}
+#stHist li>div{padding-right:40px}
 </style>
 </head>
 <body>
@@ -1061,6 +1063,7 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
       <div id="rmap"></div>
     </div>
     <p class="status" id="gps"></p>
+    <button id="shareRun" class="pri hidden" style="width:100%;min-height:52px;font-size:18px;margin:10px 0 0">📤 Sdílet výsledek</button>
     <div class="endbar row"><button id="reroute">Přepočítat trasu</button><button id="stop" class="pri">Ukončit</button></div>
     <div class="safe"></div>
   </main>
@@ -1095,7 +1098,7 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
     <p class="hint">Spoje po celé ČR (vlaky, autobusy, MHD, i s přestupy) a polohy vozidel poskytuje otevřený plánovač <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> z dat CIS JŘ, PID a dalších – <a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>. Polohy jsou dopočtené podle jízdního řádu a hlášeného zpoždění, nejde o GPS. Zpoždění hlásí jen někteří dopravci.</p>
     <label class="chk"><input type="checkbox" id="demoChk"> Ukázkový režim (smyšlená data)</label>
   </div>
-  <a href="/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa ↗</a>
+  <a href="https://stihnuto.app/" target="_blank" rel="noopener" style="display:block;text-align:center;font-weight:700;color:var(--acc);margin:4px 0 12px">O aplikaci – návod a videa (stihnuto.app) ↗</a>
   <p class="hint" id="verLine" style="text-align:center;margin:-4px 0 10px">Verze <b id="verNo"></b> · <a href="#" id="updChk" style="color:var(--acc);font-weight:700">Zkontrolovat aktualizaci</a> <span id="updMsg"></span></p>
   
   <p class="hint" style="text-align:center;margin:-6px 0 12px"><a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">Zdrojový kód na GitHubu</a> · licence MIT</p>
@@ -1126,7 +1129,7 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
     <ul><li><b>vzdálenost</b>: 1 bod za každých 50 m dobíhané trasy,</li><li><b>rychlost</b>: 4 body za každý km/h průměru nad 5 km/h,</li><li><b>těsnost</b>: +25 b. při rezervě do 30 s, +15 do 1 min, +8 do 2 min.</li></ul>
     <p class="hint">Do výsledků se počítá jen dobíhání delší než 100 m. Čas se měří od chvíle, kdy se dáte do pohybu.</p>
   </details>
-  <div class="row" style="margin-top:12px"><button id="stExport">Zkopírovat data</button><button id="stClear">Smazat historii</button></div>
+  <div class="row" style="margin-top:12px"><button id="stShare" class="pri">📤 Sdílet výsledky</button><button id="stExport">Zkopírovat data</button><button id="stClear">Smazat historii</button></div>
   <p class="hint" id="stMsg"></p>
   </div>
   <div id="stComm" class="hidden">
@@ -1376,6 +1379,11 @@ function setDest(lat,lon,name,lookup,tapped){
   S.dest={lat:+lat,lon:+lon,name:name||'Bod na mapě'};S.pick=null;store.set('dest',S.dest);showDestMarker();showDest();S.prev=null;routePreview();
   if(lookup&&!name)reverse(lat,lon);loadDeps(lat,lon,tapped)}
 function showDest(){$('destTxt').textContent=S.dest?S.dest.name:'Klepněte do mapy na cíl';$('saveFav').classList.toggle('hidden',!S.dest)}
+/* odkud běžím – pro text při sdílení (Nominatim, jeden dotaz na začátku běhu) */
+async function fromLookup(){const h=S.here;if(!h)return;if(DEMO){S.fromName='ukázková poloha';return}
+  try{const j=await (await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=cs&lat='+h[0]+'&lon='+h[1])).json();const a=j&&j.address||{};
+    const street=a.road||a.pedestrian||a.square||a.neighbourhood||a.suburb||'',town=a.city||a.town||a.village||a.municipality||'';
+    S.fromName=[street,town].filter(Boolean).filter((x,i,arr)=>arr.indexOf(x)===i).join(', ')}catch(e){}}
 async function reverse(lat,lon){if(DEMO)return;try{const j=await (await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=cs&lat='+lat+'&lon='+lon)).json();
   if(S.dest&&S.dest.lat===+lat&&S.dest.name==='Bod na mapě'&&j&&j.display_name){S.dest.name=(j.name||j.display_name.split(',').slice(0,2).join(',')).trim();store.set('dest',S.dest);showDest()}}catch(e){}}
 function afterLocate(){if(S.goSlot){const k=S.goSlot;S.goSlot=null;goSlot(k);return}if(S.mode==='spoj'&&!depData&&!S.fast&&$('run').classList.contains('hidden'))nearNow()}
@@ -1756,7 +1764,7 @@ async function showBoard(){
     if(S.dest&&S.dest.name==='Bod na mapě'){S.dest.name=st.name;store.set('dest',S.dest);showDest()}}
   catch(e){ul.innerHTML='<li class="hd">Odjezdy se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 function setPick(x,stop,extra){ // x: odjezd nebo spojení v jednotném tvaru
-  S.pick={ms:x.dep||x.ms,sched:x.sched,trip:x.trip,stopId:stop.id,name:stop.name,lat:stop.lat,lon:stop.lon,line:x.line,head:x.head,delay:x.delay,track:x.track,agency:x.agency||'',...(extra||{})};
+  S.pick={ms:x.dep||x.ms,sched:x.sched,trip:x.trip,stopId:stop.id,name:stop.name,lat:stop.lat,lon:stop.lon,line:x.line,mode:x.mode||(x.modes||[])[0]||'',head:x.head,delay:x.delay,track:x.track,agency:x.agency||'',...(extra||{})};
   S.dest={lat:stop.lat,lon:stop.lon,name:stop.name+(x.track?', nást. '+x.track:'')};store.set('dest',S.dest);
   const pk=S.pick;apiTrip(pk).then(r=>{if(r&&S.pick===pk){pk.leg=r.leg;if(r.ms){pk.ms=r.ms;pk.delay=r.delay}}}).catch(()=>{})}
 $('deps').addEventListener('click',e=>{const g2=e.target.closest('[data-go2]');if(g2&&NEAR&&!depData){nearGo(+g2.dataset.go2.slice(1));return}
@@ -2286,7 +2294,15 @@ function arrive(tLeft){
     if(r&&r.flag)$('advice').textContent+=' Doběh se uložil bez bodů – GPS hlásila nereálnou rychlost.';
     else if(r&&r.status==='ok'){const rank=runsIn(0).filter(x=>x.status==='ok').sort((a,b)=>b.pts-a.pts).findIndex(x=>x.id===r.id)+1;
       $('advice').textContent+=' Stihnuto! +'+r.pts+' bodů · '+fmtKm(r.dist)+' za '+fmtT(r.dur)+(rank&&rank<=10?' · '+rank+'. místo v žebříčku'+(rank===1?' – nový rekord!':'.'):'.');gamePaper(r,tLeft,rank)}}
-  notifyUpd(6,'V cíli',$('advice').textContent)}
+  notifyUpd(6,'V cíli',$('advice').textContent);
+  if(S.mode==='trenink'){const t=$('advice').textContent;S.shareTxt='🏃 Trénink se Stihnu to?\nCíl: '+stopTxt()+'\nČas: '+$('tLeft').textContent+' · '+t+'\n\nZkuste to taky:'}
+  else{const r0=runsAll()[0];
+    if(r0&&S.logged)S.shareTxt=runShareText(r0);
+    else{const now=Date.now(),dur=Math.max(1,(now-(S.moveT||S.startT))/1000); // krátký doběh (pod 100 m) se do statistik neukládá, sdílet ho ale jde
+      S.shareTxt=runShareText({status:now<=S.deadline?'ok':'late',line:S.pick?S.pick.line:'',mode:S.pick&&S.pick.mode||'',head:S.pick?(S.pick.toName||S.pick.head||''):'',stop:S.dest.name,
+        from:S.fromName||'',dep:S.deadline,dist:Math.round(S.startDist||0),dur:Math.round(dur),avg:+((S.startDist||0)/dur*3.6).toFixed(1),maxV:0,margin:Math.round((S.deadline-now)/1000),flag:'short'})}}
+  $('shareRun').classList.toggle('hidden',!S.shareTxt)}
+$('shareRun').addEventListener('click',()=>{if(S.shareTxt)shareText(S.shareTxt,$('advice'))});
 function drawScale(need,cur,vw,vr){
   const max=Math.max(16,vr*1.5),z=[[vw*.85,'#1f9d55'],[vw*1.1,'#5c9e2e'],[(vw+vr)/2,'#e0a100'],[vr,'#e8590c'],[vr*1.4,'#d62828'],[max,'#6d1020']];
   let prev=0,h='';for(const [v,c] of z){const x=Math.min(v,max);h+='<i style="width:'+((x-prev)/max*100)+'%;background:'+c+'"></i>';prev=x}
@@ -2308,7 +2324,7 @@ function begin(sim){
   let deadline,target=null;
   if(isSpoj()){deadline=depMs();if(!deadline){$('homeMsg').textContent='Zadejte čas odjezdu.';return}}
   else{target=parseDur($('dur').value);if(!target){$('homeMsg').textContent='Zadejte, za kolik tam chcete být (např. 8 nebo 7:30).';return}deadline=Date.now()+target*1000}
-  $('homeMsg').textContent='';
+  $('homeMsg').textContent='';S.fromName='';S.shareTxt='';$('shareRun').classList.add('hidden');fromLookup();
   Object.assign(S,{trace:[],moveT:null,startDist:null,maxV:0,logged:false,sim,done:false,deadline,target,startT:Date.now(),reserve:isSpoj()?num('res2',1)*60:0,v:null,hist:[],samples:[],lastLvl:-1,nLvl:null,nT:0,sKey:'',sT:0,pickT:Date.now(),pb:null,pbSaid:false,pbT:0,lvl5T:0,trkSaid:false});$('planB').classList.add('hidden');
   S.route=(!sim&&S.prev&&S.here&&S.prevFrom&&hav(S.here,S.prevFrom)<40)?S.prev:null;
   const startAt=S.here?S.here.slice():null;if(sim)S.here=null;
@@ -2429,7 +2445,7 @@ function logRun(status){
   if(S.logged||!S.trace)return null;const now=Date.now(),t0=S.moveT||S.startT,dur=Math.max(1,(now-t0)/1000);
   const dist=Math.max(S.startDist||0,traceLen(S.trace));if(dist<100)return null;
   const tr=S.trace.length>300?S.trace.filter((_,i)=>i%Math.ceil(S.trace.length/300)===0):S.trace;
-  const r={id:now,date:now,stop:S.dest.name,line:S.pick?S.pick.line:'',head:S.pick?(S.pick.toName||S.pick.head||''):'',dep:S.deadline,status,dur:Math.round(dur),dist:Math.round(dist),
+  const r={id:now,date:now,stop:S.dest.name,from:S.fromName||'',mode:S.pick&&S.pick.mode||'',line:S.pick?S.pick.line:'',head:S.pick?(S.pick.toName||S.pick.head||''):'',dep:S.deadline,status,dur:Math.round(dur),dist:Math.round(dist),
     avg:+(dist/dur*3.6).toFixed(1),maxV:+(S.maxV*3.6).toFixed(1),margin:Math.round((S.deadline-now)/1000),trace:encPoly(tr),sim:!!S.sim};
   if(r.avg>25||r.dur<20)r.flag='gps'; // nereálná rychlost = chyba GPS, bez bodů
   r.pts=scoreOf(r);const l=runsAll();l.unshift(r);store.set('runs',l.slice(0,300));S.logged=true;queueRun(r);return r}
@@ -2442,6 +2458,24 @@ const dLabel=ms=>{const d=new Date(ms),t=new Date();const sameDay=d.toDateString
   return (sameDay?'dnes':y?'včera':d.getDate()+'. '+(d.getMonth()+1)+'.')+' '+hhmm(ms)};
 const runLine=r=>(r.line?r.line+' ':'')+(r.head?'→ '+r.head+' · ':'')+r.stop;
 const STXT={ok:'Stihnuto',late:'Pozdě',missed:'Ujelo'};
+/* ================= SDÍLENÍ VÝSLEDKŮ ================= */
+const KW={vlak:'vlak',bus:'autobus',tram:'tramvaj',metro:'metro',lod:'loď'};
+function spojTxt(r){if(!r.line)return 'spoj';const k=r.mode?KW[kindOf(r.mode)]:'';return (k?k+' ':'spoj ')+r.line}
+function runShareText(r){const stop=String(r.stop||'').replace(/, nást\. .*$/,''),cil=r.head?' (směr '+r.head+')':'';
+  const head=r.status==='ok'?'✅ Stihl jsem '+spojTxt(r)+cil+'!':r.status==='late'?'⏱️ Doběhl jsem na '+spojTxt(r)+cil+', ale pozdě.':'❌ Tentokrát mi '+spojTxt(r)+cil+' ujel.';
+  const route=(r.from?'Z: '+r.from+'\n':'')+'Na: '+stop+(r.dep?' · odjezd '+hhmm(r.dep):'');
+  const nums='🏃 '+fmtKm(r.dist)+' za '+fmtT(r.dur)+' · ⌀ '+fmtV(r.avg)+(r.maxV?' · max '+fmtV(r.maxV):'')+
+    (r.flag==='short'?(r.status==='ok'?'\n⏳ Rezerva '+fmtT(r.margin):''):r.flag?'':r.status==='ok'?'\n⏳ Rezerva '+fmtT(r.margin)+' · 🏆 +'+r.pts+' '+pl(r.pts,'bod','body','bodů'):'\n⏳ Chybělo '+fmtT(-r.margin));
+  return head+'\n'+route+'\n'+nums+'\n\nStihnu to? – zjistíte, jestli spoj ještě doběhnete:'}
+function statsShareText(){const l=runsAll(),ok=l.filter(r=>r.status==='ok'),pts=ok.reduce((a,r)=>a+(r.flag?0:r.pts),0);
+  let longest=0,cur=0;for(const r of [...l].reverse()){if(r.status==='ok'){cur++;longest=Math.max(longest,cur)}else cur=0}
+  const best=ok.filter(r=>!r.flag).sort((a,b)=>b.pts-a.pts)[0],tight=ok.length?ok.reduce((a,b)=>b.margin<a.margin?b:a):null;
+  return '🏃 Moje dobíhání se Stihnu to?\n✅ Stihnuto '+ok.length+' z '+l.length+' spojů ('+(l.length?Math.round(ok.length/l.length*100):0)+' %)\n🏆 '+pts+' '+pl(pts,'bod','body','bodů')+
+    (longest?'\n🔥 Nejdelší série: '+longest+' za sebou':'')+(best?'\n⭐ Nejlepší: '+spojTxt(best)+' – '+fmtKm(best.dist)+' za '+fmtT(best.dur)+' (+'+best.pts+')':'')+
+    (tight?'\n😅 Nejtěsněji: rezerva '+fmtT(tight.margin):'')+'\n\nZkuste to taky:'}
+async function shareText(text,msgEl){const url='https://stihnuto.app/';
+  if(navigator.share){try{await navigator.share({title:'Stihnu to?',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+' '+url);if(msgEl)msgEl.textContent='Text zkopírován – vložte ho, kam potřebujete.'}catch(e){if(msgEl)msgEl.textContent='Sdílení se nezdařilo.'}}
 function renderStats(){
   const per=store.get('stPer',0),l=runsIn(per),ok=l.filter(r=>r.status==='ok');
   document.querySelectorAll('#stPer button').forEach(b=>b.classList.toggle('on',+b.dataset.p===per));
@@ -2463,11 +2497,13 @@ function renderStats(){
     rec('Úspěšnost',l.length?Math.round(ok.length/l.length*100)+' %':'–',ok.length+' z '+l.length+' spojů');
   $('stHist').innerHTML=l.length?l.slice(0,60).map(r=>'<li>'+traceSvg(r)+'<div><div class="ht"><span class="st '+r.status+'">'+STXT[r.status]+'</span>'+esc(runLine(r))+'</div>'+
     '<div class="hd2">'+dLabel(r.date)+(r.sim?' · ukázka':'')+'</div><div class="hm">'+fmtKm(r.dist)+' · '+fmtT(r.dur)+' · '+fmtV(r.avg)+' ('+paceS(Math.max(r.avg,.5))+' min/km)'+
-    (r.flag?' · <i>bez bodů – chyba GPS</i>':r.status==='ok'?' · rezerva '+fmtT(r.margin)+' · <b>'+r.pts+' b.</b>':' · chybělo '+fmtT(-r.margin))+'</div></div></li>').join('')
+    (r.flag?' · <i>bez bodů – chyba GPS</i>':r.status==='ok'?' · rezerva '+fmtT(r.margin)+' · <b>'+r.pts+' b.</b>':' · chybělo '+fmtT(-r.margin))+'</div></div><button class="shr" data-share="'+r.id+'" aria-label="Sdílet tento doběh">📤</button></li>').join('')
     :'<li class="empty" style="display:block">Historie je prázdná. Vyberte v Mapě nebo Spojení spoj a vyrazte – každé dobíhání se sem zapíše.</li>';
   $('stDemo').classList.toggle('hidden',!runsAll().some(r=>r.sim))}
 async function openStats(){[['mSpoj',0],['mConn',0],['mTren',1]].forEach(([id,v])=>$(id).classList.toggle('on',!!v));view('stats');if(DEMO&&!runsAll().length){await demoMapData();seedDemoRuns()}renderStats();showTab(store.get('stTab','me'))}
 $('stPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;store.set('stPer',+b.dataset.p);renderStats()});
+$('stShare').addEventListener('click',()=>{if(!runsAll().length){$('stMsg').textContent='Zatím není co sdílet.';return}shareText(statsShareText(),$('stMsg'))});
+$('stHist').addEventListener('click',e=>{const b=e.target.closest('[data-share]');if(!b)return;const r=runsAll().find(x=>String(x.id)===b.dataset.share);if(r)shareText(runShareText(r),$('stMsg'))});
 $('stExport').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(runsAll()));$('stMsg').textContent='Data zkopírována do schránky.'}catch(e){$('stMsg').textContent='Kopírování se nezdařilo.'}});
 $('stClear').addEventListener('click',()=>{const b=$('stClear');if(!b.dataset.ask){b.dataset.ask=1;b.textContent='Opravdu smazat vše?';setTimeout(()=>{delete b.dataset.ask;b.textContent='Smazat historii'},4000);return}
   store.set('runs',[]);delete b.dataset.ask;b.textContent='Smazat historii';$('stMsg').textContent='Historie smazána.';renderStats()});
@@ -2561,7 +2597,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='38';$('verNo').textContent=APP_VER;
+const APP_VER='39';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
