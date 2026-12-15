@@ -1545,12 +1545,23 @@ function normIt0(it){const tl=it.legs.filter(l=>l.mode!=='WALK'&&l.mode!=='BIKE'
     track:f.from.track||f.from.scheduledTrack||'',trip:f.tripId,from:{id:f.from.stopId,name:f.from.name,lat:f.from.lat,lon:f.from.lon},arr:Date.parse(l.endTime),arrDelay:isoD(l.endTime,l.scheduledEndTime),
     toName:l.to.name,transfers:tl.length-1,chain:tl.map(lineOf),modes:tl.map(x=>x.mode),xfer:tl.slice(1).map(x=>x.from.name),agency:f.agencyName,rt:!!f.realTime,cancel:tl.some(x=>x.cancelled)}}
 function legPts(l){try{return l.legGeometry&&l.legGeometry.points?polyDec(l.legGeometry.points,l.legGeometry.precision||6):null}catch(e){return null}}
-const ptOf=p=>({id:p.stopId||null,name:p.name,lat:p.lat,lon:p.lon});
+const ptOf=p=>({id:p.stopId||null,name:/^(START|END)$/.test(String(p.name||''))?'':p.name,lat:p.lat,lon:p.lon});
 function normIt(it){const o=normIt0(it);if(!o)return o;o.start=Date.parse(it.startTime);o.end=Date.parse(it.endTime);
   o.segs=it.legs.filter(l=>l.mode!=='BIKE'&&l.mode!=='CAR').map(l=>l.mode==='WALK'?{walk:true,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),dist:l.distance||null,coords:legPts(l)}
       :{agency:l.agencyName||'',mode:l.mode,line:lineOf(l),tno:tnoOf(l),head:l.headsign,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),delay:isoD(l.startTime,l.scheduledStartTime),
       track:l.from.track||l.from.scheduledTrack||'',trip:l.tripId,stops:(l.intermediateStops||[]).length,coords:legPts(l)});
+  o.segs=mergeSame(o.segs);const rd=o.segs.filter(x=>!x.walk);
+  if(rd.length){o.transfers=rd.length-1;o.chain=rd.map(x=>x.line);o.modes=rd.map(x=>x.mode);o.xfer=rd.slice(1).map(x=>x.from.name)}
   return o}
+/* stejný vlak rozdělený v datech na dva úseky (např. „přestup“ v Libni do téhož R 1415) → jeden úsek */
+function mergeSame(segs){const out=[];
+  for(const s of segs){const L_=out[out.length-1],P_=out[out.length-2];
+    const prev=L_&&!L_.walk?L_:L_&&L_.walk&&P_&&!P_.walk&&((L_.dist||0)<=300||L_.arr-L_.dep<=300000)?P_:null;
+    if(!s.walk&&prev&&(prev.trip&&prev.trip===s.trip||prev.tno&&prev.tno===s.tno&&prev.line===s.line||prev.line===s.line&&prev.head===s.head&&s.dep-prev.arr<=300000&&norm(prev.to.name||'')===norm(s.from.name||''))){
+      if(L_!==prev)out.pop();
+      prev.to=s.to;prev.arr=s.arr;prev.stops=(prev.stops||0)+(s.stops||0)+1;prev.coords=prev.coords&&s.coords?prev.coords.concat(s.coords):prev.coords||s.coords;if(!prev.tno)prev.tno=s.tno;continue}
+    out.push(s)}
+  return out}
 async function apiPlanFast(from,to,cursor){ // z mé polohy; hledá i spoje, na které už by se muselo běžet (čas o 10 min dřív)
   if(DEMO){await sleep(300);return demoPlan(from,to)}
   const j=await tr('v5/plan?fromPlace='+from.lat+','+from.lon+'&toPlace='+to.lat+','+to.lon+'&time='+encodeURIComponent(new Date(Date.now()-10*60000).toISOString())+'&numItineraries=10&maxPreTransitTime=1200&language=cs'+(cursor?'&pageCursor='+encodeURIComponent(cursor):''));
@@ -1944,7 +1955,13 @@ function ticketsOf(segs){const out=[],seen=new Set(),add=(n,u)=>{if(!seen.has(n)
     if(!m&&!pid&&a)add(a,'https://idos.cz/')}
   if(!out.length)add('IDOS','https://idos.cz/');return out}
 /* platí na celou cestu jízdenka PID? Úsek je v PID, pokud spoj pochází z dat PID (ID spoje „…PID_…“) nebo ho provozuje PID */
-const segPid=s=>/PID_/.test(String(s.trip||''))||/^[SLU]\d{1,3}$/.test(String(s.line||'').replace(/\s+/g,''))||/(^|\W)pid(\W|$)|pražská integrovaná|ropid/i.test(String(s.agency||''));
+// Praha + Středočeský kraj (hrubý obrys) – oblast, kde osobní, spěšné a rychlíkové vlaky zpravidla jezdí v tarifu PID
+const PIDA=[[50.62,14.25],[50.55,14.9],[50.45,15.25],[50.15,15.45],[49.95,15.6],[49.75,15.55],[49.55,15.2],[49.45,14.6],[49.5,13.95],[49.75,13.55],[50.05,13.45],[50.35,13.65],[50.5,14.0]];
+function inPoly(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ay,ax]=poly[i],[by,bx]=poly[j];if((ay>p[0])!==(by>p[0])&&p[1]<(bx-ax)*(p[0]-ay)/(by-ay)+ax)c=!c}return c}
+function railPid(s){if(!RAIL.test(String(s.mode||'')))return false;const cat=(String(s.tno||'').match(/^([A-Za-z]{1,3})\s*\d/)||[])[1]||'';
+  if(/^(Ex|IC|EC|EN|RJ|RJX|SC|LE|ES|NJ|IR|Rx)$/i.test(cat))return false;if(cat&&!/^(Os|Sp|R|S|L|U)$/i.test(cat))return false;
+  return !!(s.from&&s.to&&s.from.lat&&s.to.lat&&inPoly([s.from.lat,s.from.lon],PIDA)&&inPoly([s.to.lat,s.to.lon],PIDA))}
+const segPid=s=>/PID_/.test(String(s.trip||''))||/^[SLU]\d{1,3}$/.test(String(s.line||'').replace(/\s+/g,''))||railPid(s)||/(^|\W)pid(\W|$)|pražská integrovaná|ropid/i.test(String(s.agency||''));
 function pidOf(segs){const r=(segs||[]).filter(s=>!s.walk&&!s.me&&s.line!=null);if(!r.length)return null;const non=r.filter(s=>!segPid(s));
   return{all:!non.length,none:non.length===r.length,non}}
 function pidChip(segs){const p=pidOf(segs);if(!p||p.none)return'';
@@ -1988,14 +2005,17 @@ function renderConns(P){
   let h='<li class="hd"><span style="flex:1">'+(isF?'Spojení z místa, kde jste':esc(P.from.name)+' → '+esc(P.to.name))+'</span><button data-act="direct"'+(onlyDirect()?' class="pri"':'')+'>Jen přímé</button><button data-act="pid"'+(onlyPid()?' class="pri"':'')+' title="Jen spojení, na která platí jízdenka PID">Jen PID</button>'+
     (isF?'':'<button data-act="boost"'+(boostOn()?' class="pri"':'')+' title="Když spoj pěšky nestihnete, najít MHD na výchozí stanici">⚡ MHD</button>')+'<button data-act="reload">Obnovit</button>'+(isF?'<button data-act="close" aria-label="Zavřít">✕</button>':'')+'</li>';
   let walkAt=-1;
-  {const E=x=>x.end||x.arr;if(isF)rows=rows.filter(r=>!r.k||r.k.c<5);
+  let lost=[];
+  {const E=x=>x.end||x.arr;if(isF){lost=rows.filter(r=>r.k&&r.k.c===5&&r.x.dep>now);rows=rows.filter(r=>!r.k||r.k.c<5)}
     // řadit podle příjezdu do cíle (nejrychlejší způsob, ne nejdřívější odjezd); vyřadit spoje, které jsou ve všem horší než jiný
     rows=rows.filter(r=>!rows.some(o=>o!==r&&E(o.x)<=E(r.x)&&o.x.dep>=r.x.dep&&(E(o.x)<E(r.x)||o.x.dep>r.x.dep))).sort((a,b)=>E(a.x)-E(b.x)||b.x.dep-a.x.dep);
+    // rychlejší spojení, která už nestihnete – ukázat šedě na konci, aby bylo jasné, proč zmizela
+    if(isF){const best=rows.length?E(rows[0].x):Infinity;lost=lost.filter(r=>E(r.x)<best).sort((a,b)=>E(a.x)-E(b.x)).slice(0,2)}
     if(isF&&P.walk&&(P.walk.total<=6000||!rows.length)){const we=now+P.walk.total/(vW()/3.6)*1000;walkAt=rows.findIndex(r=>(r.x.end||r.x.arr)>we);if(walkAt<0)walkAt=rows.length}}
   if(!rows.length&&!P.walk)h+='<li class="hd">'+(isF?'Spojení, které by se dalo stihnout, jsem nenašel.':'Žádné spoje k zobrazení')+(onlyDirect()?' (zkuste vypnout „Jen přímé“)':'')+(onlyPid()?' (zkuste vypnout „Jen PID“)':'')+'</li>';
-  const items=rows.slice(0,isF?12:20).map(({x,k},i)=>{const C=k?CL[k.c]:null,key=cKey(x),selM=P.sel&&P.sel.k===key;
+  const items=rows.slice(0,isF?12:20).concat(lost).map(({x,k},i)=>{const C=k?CL[k.c]:null,key=cKey(x),selM=P.sel&&P.sel.k===key;
     const pill=C?'<span class="pill" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'">'+C.t+'</span> ':'';
-    let extra='';if(k&&k.c===0&&k.slack>60)extra=' · vyraz nejpozději '+hhmm(now+k.slack*1000);else if(k&&k.c>0&&k.c<5)extra=' · '+fmtV(k.need);
+    let extra='';if(k&&k.c===0&&k.slack>60)extra=' · vyraz nejpozději '+hhmm(now+k.slack*1000);else if(k&&k.c>0&&k.c<5)extra=' · '+fmtV(k.need);else if(isF&&k&&k.c===5)extra=' · už nestihnete ani během';
     const chain=x.chain.map((c,j)=>badge(c,(x.modes||[])[j])).join('<span class="ar">→</span>');
     const otherSt=isF?' · ze zastávky '+shortN(x.from.name):norm(x.from.name)!==norm(P.from.name)?' · ze zastávky '+x.from.name:'';
     const bh=boostHtml(P,x),end=x.end||x.arr;
@@ -2625,7 +2645,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='44';$('verNo').textContent=APP_VER;
+const APP_VER='45';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
