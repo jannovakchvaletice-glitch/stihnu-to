@@ -10,7 +10,7 @@ interface KV {
   list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
-interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; GOLEMIO_TOKEN?: string;
+interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string;
   ADMIN_TOKEN?: string; ADMIN_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
@@ -114,7 +114,55 @@ async function gps(req: Request, env: Env, ctx: any): Promise<Response> {
   return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
 }
 
+// ---- vyhledávání míst: Photon + Nominatim (OpenStreetMap), sloučené, s mezipamětí ----
+const UA = "StihnuTo/1.0 (+https://stihnuto.app; bug log /app)";
+type GH = { name: string; display_name: string; lat: number; lon: number; kind: string; src: string; score: number };
+const nrm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const hv = (a: number, b: number, c: number, d: number) => { const R = 6371e3, r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)) };
+function matchScore(q: string, text: string) { const qt = nrm(q).split(" ").filter(w => w.length > 1), t = " " + nrm(text) + " "; if (!qt.length) return 0;
+  let h = 0; for (const w of qt) if (t.includes(" " + w) || t.includes(w)) h++; return h / qt.length }
+async function photon(q: string, lat?: number, lon?: number): Promise<GH[]> {
+  let u = "https://photon.komoot.io/api/?limit=10&lang=default&bbox=12.09,48.55,18.87,51.06&q=" + encodeURIComponent(q);
+  if (lat != null && lon != null) u += "&lat=" + lat + "&lon=" + lon + "&location_bias_scale=0.3";
+  const r = await fetch(u, { headers: { "user-agent": UA } }); if (!r.ok) return [];
+  const j: any = await r.json(); const out: GH[] = [];
+  for (const f of j.features ?? []) { const p = f.properties ?? {}, c = f.geometry?.coordinates; if (!c) continue;
+    if (p.countrycode && p.countrycode !== "CZ") continue;
+    const street = [p.street, p.housenumber].filter(Boolean).join(" "), town = p.city || p.town || p.village || p.district || "";
+    const name = p.name || street || town; if (!name) continue;
+    const parts = [name, street && street !== name ? street : "", town && town !== name ? town : ""].filter(Boolean);
+    out.push({ name, display_name: parts.join(", "), lat: +c[1], lon: +c[0], kind: (p.osm_key || "") + ":" + (p.osm_value || ""), src: "photon", score: 0 }) }
+  return out }
+async function nominatim(q: string, lat?: number, lon?: number): Promise<GH[]> {
+  let u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=cs&countrycodes=cz&q=" + encodeURIComponent(q);
+  if (lat != null && lon != null) u += "&viewbox=" + (lon - .6) + "," + (lat + .4) + "," + (lon + .6) + "," + (lat - .4);
+  const r = await fetch(u, { headers: { "user-agent": UA, "accept-language": "cs" } }); if (!r.ok) return [];
+  const j: any = await r.json();
+  return (Array.isArray(j) ? j : []).map((x: any) => ({ name: x.name || String(x.display_name).split(",")[0], display_name: String(x.display_name).split(",").slice(0, 4).join(",").trim(),
+    lat: +x.lat, lon: +x.lon, kind: (x.category || "") + ":" + (x.type || ""), src: "nominatim", score: 0 })) }
+async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
+  if (await limited(env.RL_GEO, req, "geo")) return json({ error: "Příliš mnoho hledání, zkuste to za chvíli." }, 429);
+  const u = new URL(req.url), q = (u.searchParams.get("q") ?? "").trim().slice(0, 120);
+  const lat = u.searchParams.has("lat") ? +(+u.searchParams.get("lat")!).toFixed(2) : undefined, lon = u.searchParams.has("lon") ? +(+u.searchParams.get("lon")!).toFixed(2) : undefined;
+  if (q.length < 2) return json([]);
+  const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
+  if (cache) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
+  const words = q.split(/\s+/);
+  const tries: Promise<GH[]>[] = [photon(q, lat, lon).catch(() => []), nominatim(q, lat, lon).catch(() => [])];
+  // „Městský soud v Praze Spálená“ → zkusit i „Městský soud v Praze, Spálená“ (název + ulice)
+  if (words.length >= 3) tries.push(nominatim(words.slice(0, -1).join(" ") + ", " + words[words.length - 1], lat, lon).catch(() => []));
+  const all = (await Promise.all(tries)).flat();
+  for (const x of all) { x.score = matchScore(q, x.display_name) * 10 + (x.src === "photon" ? .5 : 0) + (/amenity|office|building|tourism|shop|leisure|railway|public_transport/.test(x.kind) ? .3 : 0)
+    - (lat != null && lon != null ? Math.min(3, hv(lat, lon, x.lat, x.lon) / 100000) : 0) }
+  all.sort((a, b) => b.score - a.score);
+  const out: GH[] = []; for (const x of all) { if (out.some(y => hv(x.lat, x.lon, y.lat, y.lon) < 80)) continue; out.push(x); if (out.length >= 8) break }
+  const body = JSON.stringify(out.map(x => ({ name: x.name, display_name: x.display_name, lat: x.lat, lon: x.lon, src: x.src })));
+  if (cache && out.length) { const put = cache.put(ck, new Response(body, { headers: { "cache-control": "max-age=86400" } })); ctx?.waitUntil ? ctx.waitUntil(put) : await put }
+  return new Response(body, { headers: { "content-type": "application/json; charset=utf-8" } });
+}
+
 async function api(req: Request, env: Env, path: string, ctx?: any): Promise<Response> {
+  if (path === "/api/geo" && req.method === "GET") return geo(req, env, ctx);
   if (path === "/api/gps" && req.method === "GET") return gps(req, env, ctx);
   if (path === "/api/feedback") return feedback(req, env, req.method);
   const s = kvStore(env.ZEBRICEK), m = req.method;

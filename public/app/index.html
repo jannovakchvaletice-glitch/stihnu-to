@@ -1394,6 +1394,8 @@ function locate(){
   e=>{$('homeMsg').textContent='Polohu zatím nemám ('+e.message+'). Povolte přístup k poloze.'},{enableHighAccuracy:true,timeout:15000,maximumAge:10000})}
 async function geocode(q){
   if(DEMO)return demoGeocode(q);
+  try{const c=S.here,r=await fetch('/api/geo?q='+encodeURIComponent(q)+(c?'&lat='+c[0].toFixed(2)+'&lon='+c[1].toFixed(2):''));
+    if(r.ok){const j=await r.json();if(Array.isArray(j)&&j.length)return j}}catch(e){}
   let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=cs&countrycodes=cz&q='+encodeURIComponent(q);
   const c=S.here;if(c)url+='&viewbox='+(c[1]-.6)+','+(c[0]+.4)+','+(c[1]+.6)+','+(c[0]-.4);
   return (await fetch(url)).json()}
@@ -2597,7 +2599,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='40';$('verNo').textContent=APP_VER;
+const APP_VER='41';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
