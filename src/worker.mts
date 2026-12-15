@@ -121,11 +121,12 @@ const nrm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 const hv = (a: number, b: number, c: number, d: number) => { const R = 6371e3, r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)) };
 function matchScore(q: string, text: string) { const qt = nrm(q).split(" ").filter(w => w.length > 1), t = " " + nrm(text) + " "; if (!qt.length) return 0;
   let h = 0; for (const w of qt) if (t.includes(" " + w) || t.includes(w)) h++; return h / qt.length }
-const DBG: string[] = [];
+const DBG: string[] = []; let photonDownUntil = 0;
 async function photon(q: string, lat?: number, lon?: number): Promise<GH[]> {
+  if (Date.now() < photonDownUntil) return [];
   let u = "https://photon.komoot.io/api/?limit=10&lang=default&bbox=12.09,48.55,18.87,51.06&q=" + encodeURIComponent(q);
   if (lat != null && lon != null) u += "&lat=" + lat + "&lon=" + lon + "&location_bias_scale=0.3";
-  const r = await fetch(u, { headers: { "user-agent": UA } }); DBG.push("photon " + q + " → " + r.status); if (!r.ok) return [];
+  const r = await fetch(u, { headers: { "user-agent": UA } }); DBG.push("photon " + q + " → " + r.status); if (!r.ok) { if (r.status >= 500) photonDownUntil = Date.now() + 600000; return [] }
   const j: any = await r.json(); const out: GH[] = []; DBG.push("  n=" + (j.features?.length ?? 0));
   for (const f of j.features ?? []) { const p = f.properties ?? {}, c = f.geometry?.coordinates; if (!c) continue;
     if (p.countrycode && p.countrycode !== "CZ") continue;
