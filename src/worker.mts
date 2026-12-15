@@ -162,6 +162,17 @@ async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
       const [h, t] = await Promise.all([photon(head, lat, lon).catch(() => []), photon(tail, lat, lon).catch(() => [])]);
       extra.push(...h); near.push({ k, pts: t }) }
     await sleep(1100); extra.push(...await nominatim(words.slice(0, -1).join(" "), lat, lon).catch(() => []));
+    // ulice/místo z konce dotazu dohledat jen v okolí nalezených kandidátů (Nominatim, ohraničená oblast)
+    if (extra.length && !near.some(n => n.pts.length)) {
+      const la = extra.map(x => x.lat), lo = extra.map(x => x.lon);
+      const vb = [Math.min(...lo) - .01, Math.max(...la) + .01, Math.max(...lo) + .01, Math.min(...la) - .01].join(",");
+      await sleep(1100);
+      const tail = words[words.length - 1];
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=cs&countrycodes=cz&bounded=1&viewbox=" + vb + "&q=" + encodeURIComponent(tail), { headers: { "user-agent": UA } }).catch(() => null);
+      DBG.push("nominatim (okolí) " + tail + " → " + (r ? r.status : "chyba"));
+      const j: any = r && r.ok ? await r.json().catch(() => []) : [];
+      if (Array.isArray(j) && j.length) near.push({ k: 1, pts: j.map((x: any) => ({ name: x.name, display_name: "", lat: +x.lat, lon: +x.lon, kind: "", src: "nominatim", score: 0 })) });
+    }
     for (const x of extra) { const t = near.find(n => n.pts.some(p => hv(p.lat, p.lon, x.lat, x.lon) < 400)); if (t) { x.display_name += " · poblíž: " + words.slice(-t.k).join(" "); (x as any).bonus = 6 } }
     all = all.concat(extra) }
   for (const x of all) x.score = score(x) + ((x as any).bonus ?? 0);
