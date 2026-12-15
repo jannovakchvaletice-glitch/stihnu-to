@@ -121,11 +121,12 @@ const nrm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 const hv = (a: number, b: number, c: number, d: number) => { const R = 6371e3, r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)) };
 function matchScore(q: string, text: string) { const qt = nrm(q).split(" ").filter(w => w.length > 1), t = " " + nrm(text) + " "; if (!qt.length) return 0;
   let h = 0; for (const w of qt) if (t.includes(" " + w) || t.includes(w)) h++; return h / qt.length }
+const DBG: string[] = [];
 async function photon(q: string, lat?: number, lon?: number): Promise<GH[]> {
   let u = "https://photon.komoot.io/api/?limit=10&lang=default&bbox=12.09,48.55,18.87,51.06&q=" + encodeURIComponent(q);
   if (lat != null && lon != null) u += "&lat=" + lat + "&lon=" + lon + "&location_bias_scale=0.3";
-  const r = await fetch(u, { headers: { "user-agent": UA } }); if (!r.ok) return [];
-  const j: any = await r.json(); const out: GH[] = [];
+  const r = await fetch(u, { headers: { "user-agent": UA } }); DBG.push("photon " + q + " → " + r.status); if (!r.ok) return [];
+  const j: any = await r.json(); const out: GH[] = []; DBG.push("  n=" + (j.features?.length ?? 0));
   for (const f of j.features ?? []) { const p = f.properties ?? {}, c = f.geometry?.coordinates; if (!c) continue;
     if (p.countrycode && p.countrycode !== "CZ") continue;
     const street = [p.street, p.housenumber].filter(Boolean).join(" "), town = p.city || p.town || p.village || p.district || "";
@@ -136,8 +137,8 @@ async function photon(q: string, lat?: number, lon?: number): Promise<GH[]> {
 async function nominatim(q: string, lat?: number, lon?: number): Promise<GH[]> {
   let u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=cs&countrycodes=cz&q=" + encodeURIComponent(q);
   if (lat != null && lon != null) u += "&viewbox=" + (lon - .6) + "," + (lat + .4) + "," + (lon + .6) + "," + (lat - .4);
-  const r = await fetch(u, { headers: { "user-agent": UA, "accept-language": "cs" } }); if (!r.ok) return [];
-  const j: any = await r.json();
+  const r = await fetch(u, { headers: { "user-agent": UA, "accept-language": "cs" } }); DBG.push("nominatim " + q + " → " + r.status); if (!r.ok) return [];
+  const j: any = await r.json(); DBG.push("  n=" + (Array.isArray(j) ? j.length : -1));
   return (Array.isArray(j) ? j : []).map((x: any) => ({ name: x.name || String(x.display_name).split(",")[0], display_name: String(x.display_name).split(",").slice(0, 4).join(",").trim(),
     lat: +x.lat, lon: +x.lon, kind: (x.category || "") + ":" + (x.type || ""), src: "nominatim", score: 0 })) }
 async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
@@ -145,8 +146,9 @@ async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   const u = new URL(req.url), q = (u.searchParams.get("q") ?? "").trim().slice(0, 120);
   const lat = u.searchParams.has("lat") ? +(+u.searchParams.get("lat")!).toFixed(2) : undefined, lon = u.searchParams.has("lon") ? +(+u.searchParams.get("lon")!).toFixed(2) : undefined;
   if (q.length < 2) return json([]);
+  const dbg = u.searchParams.has("dbg"); DBG.length = 0;
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
-  if (cache) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
+  if (cache && !dbg) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
   const words = q.split(/\s+/).filter(Boolean), sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
   const score = (x: GH) => matchScore(q, x.display_name) * 10 + (x.src === "photon" ? .5 : 0) + (/amenity|office|building|tourism|shop|leisure|railway|public_transport/.test(x.kind) ? .3 : 0)
     - (lat != null && lon != null ? Math.min(3, hv(lat, lon, x.lat, x.lon) / 100000) : 0);
@@ -166,6 +168,7 @@ async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   all.sort((a, b) => b.score - a.score);
   const out: GH[] = []; for (const x of all) { if (out.some(y => hv(x.lat, x.lon, y.lat, y.lon) < 80)) continue; out.push(x); if (out.length >= 8) break }
   const body = JSON.stringify(out.map(x => ({ name: x.name, display_name: x.display_name, lat: x.lat, lon: x.lon, src: x.src })));
+  if (dbg) return json({ dbg: DBG, out });
   if (cache && out.length) { const put = cache.put(ck, new Response(body, { headers: { "cache-control": "max-age=86400" } })); ctx?.waitUntil ? ctx.waitUntil(put) : await put }
   return new Response(body, { headers: { "content-type": "application/json; charset=utf-8" } });
 }
