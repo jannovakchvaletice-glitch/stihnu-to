@@ -10,7 +10,7 @@ interface KV {
   list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
-interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL;
+interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; GOLEMIO_TOKEN?: string;
   ADMIN_TOKEN?: string; ADMIN_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
@@ -78,7 +78,44 @@ async function feedback(req: Request, env: Env, m: string): Promise<Response> {
   return json({ error: "Nepodporováno." }, 405);
 }
 
-async function api(req: Request, env: Env, path: string): Promise<Response> {
+// ---- GPS polohy vozidel PID (Golemio, Operátor ICT) ----
+// Jedno volání Golemio za ~20 s na datové centrum; všichni uživatelé dostávají kopii z mezipaměti (podmínky: zákaz vytěžování).
+type GV = { t: string; l: string; y: string; a: number; o: number; b: number | null; d: number | null; s: string | null };
+let mem: { at: number; v: GV[] } | null = null;
+async function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
+  if (!env.GOLEMIO_TOKEN) return null;
+  if (mem && Date.now() - mem.at < 20000) return mem.v;
+  const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/gps-v1");
+  if (cache) { const c = await cache.match(ck); if (c) { const j = await c.json() as any; if (Date.now() - j.at < 25000) { mem = j; return j.v } } }
+  const r = await fetch("https://api.golemio.cz/v2/public/vehiclepositions", { headers: { "X-Access-Token": env.GOLEMIO_TOKEN, "accept-encoding": "gzip" } });
+  if (!r.ok) { console.error("golemio", r.status, (await r.text()).slice(0, 200)); return mem?.v ?? null }
+  const j: any = await r.json(), v: GV[] = [];
+  for (const f of j.features ?? []) {
+    const g = f.geometry, p = f.properties ?? {};
+    if (!g || g.type !== "Point" || !Array.isArray(g.coordinates) || !p.gtfs_trip_id) continue;
+    if (p.state_position === "canceled" || p.state_position === "before_track") continue;
+    v.push({ t: p.gtfs_trip_id, l: p.gtfs_route_short_name ?? "", y: p.route_type ?? "", a: +(+g.coordinates[1]).toFixed(5), o: +(+g.coordinates[0]).toFixed(5),
+      b: typeof p.bearing === "number" ? p.bearing : null, d: typeof p.delay === "number" ? p.delay : null, s: p.state_position ?? null });
+  }
+  mem = { at: Date.now(), v };
+  if (cache) { const put = cache.put(ck, new Response(JSON.stringify(mem), { headers: { "cache-control": "max-age=30" } })); ctx?.waitUntil ? ctx.waitUntil(put) : await put }
+  return v;
+}
+async function gps(req: Request, env: Env, ctx: any): Promise<Response> {
+  if (await limited(env.RL_GPS, req, "gps")) return json({ error: "Příliš mnoho požadavků." }, 429);
+  if (!env.GOLEMIO_TOKEN) return json({ error: "GPS není nastaveno." }, 503);
+  let all: GV[] | null; try { all = await gpsAll(env, ctx) } catch (e) { console.error(e); all = null }
+  if (!all) return json({ error: "Zdroj GPS je nedostupný." }, 502);
+  const u = new URL(req.url), trip = u.searchParams.get("trip"), bb = (u.searchParams.get("bb") ?? "").split(",").map(Number);
+  let v = all;
+  if (trip) v = all.filter(x => x.t === trip);
+  else if (bb.length === 4 && bb.every(Number.isFinite)) { const [n, w, s, e] = bb; v = all.filter(x => x.a <= n && x.a >= s && x.o >= w && x.o <= e).slice(0, 1500) }
+  else return json({ error: "Chybí oblast (bb) nebo spoj (trip)." }, 400);
+  return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
+}
+
+async function api(req: Request, env: Env, path: string, ctx?: any): Promise<Response> {
+  if (path === "/api/gps" && req.method === "GET") return gps(req, env, ctx);
   if (path === "/api/feedback") return feedback(req, env, req.method);
   const s = kvStore(env.ZEBRICEK), m = req.method;
   if (path === "/api/register" && m === "POST") {
@@ -108,10 +145,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: any): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (path.startsWith("/api/")) {
-      try { return await api(req, env, path) }
+      try { return await api(req, env, path, ctx) }
       catch (e) { if (e instanceof ApiError) return json({ error: e.message }, e.status); console.error(e); return json({ error: "Chyba serveru." }, 500) }
     }
     return env.ASSETS.fetch(req);
