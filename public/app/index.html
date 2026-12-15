@@ -958,6 +958,7 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
 .vloc{cursor:pointer;justify-self:start;display:inline-flex;align-items:center;position:relative}
 .vloc::after{content:'⌖';font-size:12px;color:var(--mute);margin-left:3px}.hero2 .vloc::after{color:inherit;font-size:16px;opacity:.85}
 .veh.gps b::after{content:'GPS';margin-left:4px;font:800 9px/1 Manrope,sans-serif;background:#1f9d55;color:#fff;border-radius:4px;padding:1px 3px;vertical-align:middle}
+.runstop{margin:6px 0 2px;line-height:1.15}.runstop small{display:block;font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.04em;font-weight:700}.runstop b{display:block;font:800 24px/1.15 Manrope,system-ui,sans-serif;word-break:break-word}
 </style>
 </head>
 <body>
@@ -1029,6 +1030,7 @@ small.dly.early,em.rtm.early{color:#1a8f3c}
 <section id="run" class="hidden">
   <div class="band">
     <div class="btop"><span id="sub"></span><span id="rtix"></span><span class="bbtns"><button id="bigBtn">Velký režim</button><button id="stopTop" aria-label="Ukončit sledování">✕ Konec</button></span></div>
+    <div id="runStop" class="runstop"></div>
     <span id="trk" class="trkbig hidden"></span>
     <p class="big" id="verdict">…</p>
     <p id="advice">Zjišťuji polohu a trasu…</p>
@@ -2159,17 +2161,27 @@ function switchPick(b){const final=S.pick&&S.pick.final;setPick(b.x,b.stop,{...b
 // Tichá zvuková stopa udrží stránku aktivní i se zhasnutým displejem (prohlížeč ji pak nezmrazí),
 // ovládání médií ukáže stav na zamčené obrazovce a hlas hlásí změny i každou minutu.
 let KA=null;
-function silentWav(){const sr=8000,n=sr,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
-  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
-  for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function silentWav(){ // 1 s 16bit PCM s neslyšitelným šumem (±2 z 32768 ≈ −84 dB): úplné ticho prohlížeč považuje za „neaktivní“ a stránku na pozadí brzdí
+  const sr=8000,n=sr,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,(i&1?2:-2),true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+let TW=null; // časovač ve Workeru: běží i při zamčeném telefonu, kdy prohlížeč brzdí běžné časovače
+function twStart(){if(TW)return;try{TW=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'],{type:'text/javascript'})));
+  TW.onmessage=()=>{if(document.hidden&&!S.done&&!$('run').classList.contains('hidden')){try{tick()}catch(e){}}}}catch(e){TW=null}}
+function twStop(){if(TW){TW.terminate();TW=null}}
 function lockOn(){return $('lockOn').checked&&!DEMO}
-function lockStart(){if(!lockOn())return;try{if(!KA){KA=new Audio(silentWav());KA.loop=true;KA.volume=0.01}KA.play().catch(()=>{});
+function lockStart(){if(!lockOn())return;twStart();try{if(!KA){KA=new Audio(silentWav());KA.loop=true;KA.volume=1}KA.play().catch(()=>{});
   if('mediaSession' in navigator){navigator.mediaSession.playbackState='playing';
     try{navigator.mediaSession.setActionHandler('pause',()=>{KA.play().catch(()=>{});say('Zbývá '+sayMin((S.deadline-Date.now())/1000-S.reserve)+'.',true)})}catch(e){}
     try{navigator.mediaSession.setActionHandler('stop',()=>end())}catch(e){}}}catch(e){}}
-function lockUpd(verdict,tLeft,dist){if(!KA||!('mediaSession' in navigator))return;
-  try{navigator.mediaSession.metadata=new MediaMetadata({title:verdict+' · '+fmtT(tLeft),artist:(S.pick?(S.pick.line||'')+' '+hhmm(S.pick.ms)+' → '+(S.pick.toName||S.pick.head||''):S.dest.name)+' · '+fmtKm(dist),album:'Stihnu to?',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'}]})}catch(e){}}
-function lockStop(){try{if(KA){KA.pause();KA.currentTime=0}if('mediaSession' in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none'}}catch(e){}}
+let LKey='';
+function lockUpd(verdict,tLeft,dist,need){if(!KA||!('mediaSession' in navigator))return;
+  const title=verdict+' · zbývá '+fmtT(Math.max(0,tLeft))+' · '+fmtKm(dist)+(need&&isFinite(need)&&need>0?' · '+fmtV(need):'');
+  const artist='📍 '+stopTxt()+(S.pick&&S.pick.track?' · nást. '+S.pick.track:'');
+  const album=S.pick?(S.pick.line||'')+' '+hhmm(S.pick.ms)+' → '+(S.pick.toName||S.pick.head||''):'Stihnu to?';
+  const k=title+artist+album;if(k===LKey)return;LKey=k;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title,artist,album,artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'}]})}catch(e){}}
+function lockStop(){twStop();LKey='';try{if(KA){KA.pause();KA.currentTime=0}if('mediaSession' in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none'}}catch(e){}}
 addEventListener('offline',()=>{if(!$('run').classList.contains('hidden'))$('gps').textContent='Bez signálu – vedu podle posledních známých dat.'});
 
 /* ================= hlas ================= */
@@ -2199,7 +2211,8 @@ function drawRoute(){if(!rmap||!S.route)return;if(rLine)rLine.remove();rLine=L.p
 async function reroute(from){S.routing=true;S.lastRoute=Date.now();S.route=await getRoute(from,[S.dest.lat,S.dest.lon]);S.routing=false;drawRoute()}
 function runTix(){const el=$('rtix');if(!el)return;const pk=S.pick;if(!pk){el.innerHTML='';return}
   const segs=pk.segs||[{agency:pk.agency||'',trip:pk.trip}];el.innerHTML=tixHtml(segs)}
-function subLine(){runTix();const tk=S.pick&&S.pick.track;$('trk').textContent=tk?'NÁSTUPIŠTĚ '+tk:'';$('trk').classList.toggle('hidden',!tk);if(S.mode==='trenink'){$('sub').textContent='Trénink · cíl za '+fmtT(S.target)+' · '+S.dest.name;return}
+function stopTxt(){const n=S.dest?S.dest.name:'';return n.replace(/, nást\. .*$/,'')}
+function subLine(){runTix();$('runStop').innerHTML=S.dest?'<small>'+(S.mode==='trenink'?'Cíl':'Běžíš na zastávku')+'</small><b>📍 '+esc(stopTxt())+'</b>':'';const tk=S.pick&&S.pick.track;$('trk').textContent=tk?'NÁSTUPIŠTĚ '+tk:'';$('trk').classList.toggle('hidden',!tk);if(S.mode==='trenink'){$('sub').textContent='Trénink · cíl za '+fmtT(S.target)+' · '+S.dest.name;return}
   if(S.pick)$('sub').textContent=(S.pick.chain&&S.pick.chain.length>1?S.pick.chain.join(' → '):S.pick.line)+' → '+(S.pick.toName||S.pick.head)+' · '+(S.pick.delay>0?'odj. '+hhmm(S.pick.ms-S.pick.delay*60000)+' +'+S.pick.delay+' min → '+hhmm(S.pick.ms):hhmm(S.pick.ms)+(S.pick.delay===0?' (včas)':''))+(S.pick.arr?' · příjezd '+hhmm(S.pick.arr):'')+(S.pick.then?' · pak '+S.pick.then.line+' v '+hhmm(S.pick.then.dep)+' → '+S.pick.then.to:'');
   else $('sub').textContent='Limit '+hhmm(S.deadline)+' · '+S.dest.name}
 const LV=[{t:'V POHODĚ',c:'#1f9d55',i:'#fff'},{t:'JDI SVIŽNĚ',c:'#5c9e2e',i:'#fff'},{t:'PŘIDEJ!',c:'#e0a100',i:'#1b1300'},
@@ -2231,14 +2244,14 @@ function tick(){
   if(lvl===5&&S.pick&&isSpoj()){S.lvl5T=S.lvl5T||now;if(now-S.lvl5T>6000&&!S.pb&&(!S.pbT||now-S.pbT>45000))planB()}
   else{S.lvl5T=0;if(S.pb&&lvl<=3){S.pb=null;S.pbSaid=false;$('planB').classList.add('hidden')}}
   if(S.pick&&S.pick.track&&dist<250&&!S.trkSaid){S.trkSaid=true;say('Nástupiště '+S.pick.track+'.',true)}
-  lockUpd(verdict,tLeft,dist);
+  lockUpd(verdict,tLeft,dist,need);
   setLvl(lvl);$('verdict').textContent=verdict;$('advice').textContent=adv;$('tLeft').textContent=fmtT(tLeft);$('dLeft').textContent=fmtKm(dist);
   if(S.lastLvl>=0&&lvl>S.lastLvl)vib(lvl>=4?[300,100,300,100,300]:[250,120,250]);
   if(S.lastLvl>=0&&lvl<S.lastLvl&&lvl<=1)vib(600);
   if(verdict==='VYRAŽ TEĎ'&&S.sKey!=='VYRAŽ TEĎ')vib([500,200,500]);S.lastLvl=lvl;
   const mode=$('voice').value;
   const everyMin=mode==='minute'||(document.hidden&&lockOn());
-  if(verdict!==S.sKey||(everyMin&&now-S.sT>60000)){say(spk+(verdict===S.sKey||everyMin?' Zbývá '+sayMin(tLeft)+', '+sayDist(dist)+'.':''));S.sKey=verdict;S.sT=now}
+  if(verdict!==S.sKey||(everyMin&&now-S.sT>(document.hidden&&lvl>=2?30000:60000))){say(spk+(verdict===S.sKey||everyMin?' Zbývá '+sayMin(tLeft)+', '+sayDist(dist)+'.':''));S.sKey=verdict;S.sT=now}
   if(S.v!=null&&!S.sim)S.samples.push(cur);
   notifyUpd(lvl,verdict,'Zbývá '+fmtT(tLeft)+' · '+fmtKm(dist)+(isFinite(need)?' · potřeba '+fmtV(need):'')+(cur!=null?' · jdeš '+fmtV(cur):''));
   const nOk=isFinite(need);
@@ -2548,7 +2561,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='37';$('verNo').textContent=APP_VER;
+const APP_VER='38';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
