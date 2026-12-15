@@ -266,9 +266,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <div>
       <span class="tag">Vlaky na mapě</span>
       <h3>Kde je teď můj vlak</h3>
-      <p>Mapa ukazuje polohy vlaků (a na přání i autobusů a MHD) se směrem jízdy. Klepnutím na vozidlo zobrazíte linku, cíl, zpoždění a příští zastávku.</p>
+      <p>Mapa ukazuje polohy vlaků (a na přání i autobusů a MHD) se směrem jízdy. Klepnutím na vozidlo zobrazíte linku, cíl, zpoždění a příští zastávku. Klepnutím na číslo linky v odjezdech se mapa přesune přímo na spoj.</p>
       <ul>
-        <li>Polohy dopočtené z jízdního řádu a hlášeného zpoždění</li>
+        <li>U spojů PID (Praha a Středočeský kraj) skutečná GPS poloha vozidla se štítkem „GPS“</li>
+        <li>U ostatních spojů poloha dopočtená z jízdního řádu a hlášeného zpoždění</li>
         <li>Tlačítko „Moje poloha“ pro rychlý návrat</li>
       </ul>
     </div>
@@ -322,7 +323,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
     <div>
       <h3>Data a soukromí</h3>
       <p>Poloha se zpracovává jen ve vašem telefonu. Do veřejného žebříčku se odesílají pouze čísla (vzdálenost, čas, tempo, název stanice) pod přezdívkou, kterou si zvolíte; účet můžete kdykoli smazat.</p>
-      <p>Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>). Mapa: © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Pěší trasy: OSRM.</p>
+      <p>Jízdní řády a polohy vozidel: <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">zdroje dat</a>); GPS polohy vozidel PID: <a href="https://pid.cz/o-systemu/opendata/" target="_blank" rel="noopener">otevřená data PID</a> přes platformu Golemio (Operátor ICT). Mapa: © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Pěší trasy: OSRM.</p>
     </div>
   </div>
 </div></section>
@@ -332,7 +333,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
   <div class="faq">
     <details><summary>Je aplikace zdarma?</summary><p>Ano. Jde o nekomerční projekt s <a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">otevřeným zdrojovým kódem</a> (licence MIT).</p></details>
     <details><summary>Pro které spoje funguje?</summary><p>Pro vlaky, autobusy i MHD po celé České republice, včetně spojení s přestupy. Zpoždění se zobrazuje u dopravců, kteří ho zveřejňují.</p></details>
-    <details><summary>Jak přesná je poloha vlaků?</summary><p>Polohy vozidel jsou dopočtené z jízdního řádu a hlášeného zpoždění, nejde o GPS přímo z vlaku.</p></details>
+    <details><summary>Jak přesná je poloha vlaků?</summary><p>U spojů PID – vlaků, autobusů i MHD v Praze a ve Středočeském kraji – aplikace ukazuje skutečnou GPS polohu vozidla z otevřených dat PID; takové vozidlo má na mapě štítek „GPS“ a obnovuje se zhruba každých 20 sekund. U ostatních spojů (např. dálkové vlaky mimo PID) je poloha dopočtená z jízdního řádu a hlášeného zpoždění a od skutečnosti se může o kus lišit. Které vozidlo má jakou polohu, vždy uvidíte v jeho detailu.</p></details>
     <details><summary>Jak aplikace ví, jak rychle chodím?</summary><p>V nastavení si zadáte běžnou rychlost chůze a běhu, případně je změříte kalibrací. Aplikace je pak podle vašich cest postupně zpřesňuje.</p></details>
     <details><summary>Mohu si to vyzkoušet bez cesty na nádraží?</summary><p>Ano – <a href="/app/?demo=1">ukázkový režim</a> používá smyšlenou polohu a jízdní řád a pohyb simuluje.</p></details>
     <details><summary>Co když nemám signál?</summary><p>Aplikace se po prvním otevření načte i bez sítě a doběhy do žebříčku odešle, až bude signál zpět. Jízdní řády a mapa ale připojení potřebují.</p></details>
@@ -341,7 +342,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px 36px;justify-content:space-bet
 
 <footer><div class="wrap">
   <div><b style="color:#fff;font:800 20px 'Barlow Condensed',sans-serif">Stihnu to?</b><br>Nekomerční projekt · Jan Novák</div>
-  <div>Data: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous – zdroje</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
+  <div>Data: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous – zdroje</a> · <a href="https://pid.cz/o-systemu/opendata/" target="_blank" rel="noopener">PID / Golemio</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
   <div><a href="/app/">Otevřít aplikaci</a> · <a href="/app/?demo=1">Ukázka</a> · <a href="https://github.com/jannovakchvaletice-glitch/stihnu-to" target="_blank" rel="noopener">Zdrojový kód (GitHub)</a></div>
 </div></footer>
 
