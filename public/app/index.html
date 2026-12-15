@@ -956,7 +956,7 @@ em.rtm{display:block;font-style:normal;color:#d62828;font-size:.72em;line-height
 small.dly.early,em.rtm.early{color:#1a8f3c}
 .hero2 .h2>b em.rtm{font-size:20px}
 .vloc{cursor:pointer;justify-self:start;display:inline-flex;align-items:center;position:relative}
-.vloc::after{content:'⌖';font-size:12px;color:var(--mute);margin-left:3px}
+.vloc::after{content:'⌖';font-size:12px;color:var(--mute);margin-left:3px}.hero2 .vloc::after{color:inherit;font-size:16px;opacity:.85}
 </style>
 </head>
 <body>
@@ -2061,7 +2061,7 @@ function nearRows(){const now=Date.now(),res=num('res2',1)*60;
   return NEAR.deps.filter(d=>d.ms>now-30000).map((d,i)=>({d,i:NEAR.deps.indexOf(d),k:classify(nearDist(d.si),(d.ms-now)/1000-res)}))}
 function renderNear(){const ul=$('deps');if(!NEAR||S.mode!=='spoj'||S.fast||depData)return;ul.classList.remove('hidden');$('destTxt').textContent='Teď kolem mě';$('saveFav').classList.add('hidden');
   const rows=nearRows(),ok=rows.filter(r=>r.k.c<5),now=Date.now();
-  let h=ok.length?heroHtml({line:ok[0].d.line,mode:ok[0].d.mode,dep:ok[0].d.ms,delay:ok[0].d.delay,k:ok[0].k,track:ok[0].d.track,from:shortN(ok[0].d.stopName||NEAR.stops[ok[0].d.si].name),head:ok[0].d.head,go:'n'+ok[0].i}):'';
+  let h=ok.length?heroHtml({lbl:'Nejbližší odjezd',veh:vlocB(ok[0].d,'n'+ok[0].i),line:ok[0].d.line,mode:ok[0].d.mode,dep:ok[0].d.ms,delay:ok[0].d.delay,k:ok[0].k,track:ok[0].d.track,from:shortN(ok[0].d.stopName||NEAR.stops[ok[0].d.si].name),head:ok[0].d.head,go:'n'+ok[0].i}):'';
   h+='<li class="hd"><span style="flex:1">Teď kolem mě'+(NEAR.cached?' · načítám aktuální…':'')+'</span><button data-act="nearre">Obnovit</button></li>';
   h+=ok.slice(1,12).map(({d,i,k})=>{const C=CL[k.c];let extra='';if(k.c===0&&k.slack>60)extra='vyraz do '+hhmm(now+k.slack*1000);else if(k.c<5)extra=fmtV(k.need);
     return '<li class="d" data-n="'+i+'" style="--pc:'+C.c+'"><span class="t">'+tm(d.ms,d.delay)+'</span>'+vlocB(d,'n'+i)+
@@ -2098,8 +2098,8 @@ function tm(ms,dl){dl=Math.round(dl||0);if(!dl)return hhmm(ms);const e=dl<0?' ea
   return hhmm(ms-dl*60000)+'<small class="dly'+e+'">'+(dl>0?'+':'−')+Math.abs(dl)+'</small><em class="rtm'+e+'">'+hhmm(ms)+'</em>'}
 function heroHtml(o){const C=CL[o.k.c],now=Date.now();
   const cd=o.k.c===0&&o.k.slack>30?'<span class="cd" data-until="'+(now+o.k.slack*1000)+'">vyraz do '+fmtT(o.k.slack)+'</span>':'<span class="cd now">vyraz hned</span>';
-  return '<li class="hero2" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'"><div class="h1"><span class="lbl">Nejlepší volba</span>'+cd+'</div>'+
-    '<div class="h2">'+(o.chain?o.chain:badge(o.line,o.mode))+'<b>'+tm(o.dep,o.delay)+'</b>'+(o.track?'<span class="trk">nást. '+esc(o.track)+'</span>':'')+'</div>'+
+  return '<li class="hero2" style="--pc:'+C.c+';--pi:'+(C.i||'#fff')+'"><div class="h1"><span class="lbl">'+(o.lbl||'Nejrychlejší spojení')+'</span>'+cd+'</div>'+
+    '<div class="h2">'+(o.chain?o.chain:o.veh||badge(o.line,o.mode))+'<b>'+tm(o.dep,o.delay)+'</b>'+(o.track?'<span class="trk">nást. '+esc(o.track)+'</span>':'')+'</div>'+
     '<div class="h3"><span class="verd">'+C.t+'</span>'+(o.k.c>0&&o.k.c<5?' '+fmtV(o.k.need):'')+(o.from?' · z '+esc(o.from):'')+(o.end?' · v cíli '+hhmm(o.end):o.head?' · směr '+esc(o.head):'')+'</div>'+
     '<button class="go2" data-go2="'+esc(o.go)+'">VYRAZIT</button></li>'}
 function cdTick(){document.querySelectorAll('.cd[data-until]').forEach(el=>{const s=(+el.dataset.until-Date.now())/1000;
@@ -2525,7 +2525,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='34';$('verNo').textContent=APP_VER;
+const APP_VER='35';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
