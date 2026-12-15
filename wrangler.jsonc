@@ -22,7 +22,7 @@
     { "name": "RL_GEO",   "namespace_id": "3107", "simple": { "limit": 30, "period": 60 } }
   ],
   // bug log – heslo správce: v repozitáři je jen jeho SHA-256 otisk (přednost má případný secret ADMIN_TOKEN)
-  "vars": { "ADMIN_HASH": "77034cc0260feac03dbd7442cdbe37cdd07c8be7a40e1f22d2230960b1a34a5b" },
+  "vars": { "READ_HASH": "b286d8689fc7b42611b3c6fdcef9929b2afd8da4542720986696bf108f473f84", "ADMIN_HASH": "77034cc0260feac03dbd7442cdbe37cdd07c8be7a40e1f22d2230960b1a34a5b" },
   // vlastní doména (koupená u Cloudflare) + www; adresa *.workers.dev zůstává
   "routes": [
     { "pattern": "stihnuto.app", "custom_domain": true },

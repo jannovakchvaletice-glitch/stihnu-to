@@ -11,7 +11,7 @@ interface KV {
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
 interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string;
-  ADMIN_TOKEN?: string; ADMIN_HASH?: string }
+  ADMIN_TOKEN?: string; ADMIN_HASH?: string; READ_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
 function kvStore(kv: KV): Store {
@@ -49,6 +49,26 @@ async function isAdmin(req: Request, env: Env) {
   return false;
 }
 const clip = (v: unknown, n: number) => typeof v === "string" ? v.slice(0, n) : typeof v === "number" || typeof v === "boolean" ? v : undefined;
+async function feedbackItems(env: Env): Promise<any[]> {
+  const kv = env.ZEBRICEK, keys: string[] = []; let cursor: string | undefined;
+  do { const r = await kv.list({ prefix: "fb:", cursor }); r.keys.forEach(k => keys.push(k.name)); cursor = r.list_complete || keys.length >= 500 ? undefined : r.cursor } while (cursor);
+  return (await Promise.all(keys.slice(0, 500).map(k => kv.get(k, "json")))).filter(Boolean);
+}
+// čitelný výpis pro Clauda: ?since=<ms nebo ISO> jen novější; ?format=json pro strojové zpracování
+async function feedbackRead(req: Request, env: Env): Promise<Response> {
+  const u = new URL(req.url), sv = u.searchParams.get("since") ?? "", since = /^\d+$/.test(sv) ? +sv : sv ? Date.parse(sv) || 0 : 0;
+  const items = (await feedbackItems(env)).filter((x: any) => x.at > since).sort((a: any, b: any) => b.at - a.at);
+  if (u.searchParams.get("format") === "json") return json({ now: Date.now(), count: items.length, items });
+  const fmt = (t: number) => new Date(t).toLocaleString("cs-CZ", { timeZone: "Europe/Prague" });
+  const lines = ["BUG LOG – Stihnu to? (stihnuto.app)", "Stav k: " + fmt(Date.now()) + " · záznamů: " + items.length + (since ? " (od " + fmt(since) + ")" : ""), "Pro novější použij &since=" + Date.now(), ""];
+  for (const x of items) { const m = x.meta ?? {};
+    lines.push("=== " + fmt(x.at) + " · id " + x.id);
+    lines.push(String(x.text));
+    if (x.contact) lines.push("Kontakt: " + x.contact);
+    const tech = [m.ver && "verze " + m.ver, m.mode && "režim " + m.mode, m.demo && "ukázka", m.pwa && "nainstalovaná", m.on === false && "offline", m.scr, x.country].filter(Boolean).join(" · ");
+    if (tech) lines.push("Tech: " + tech); if (m.ua) lines.push("Prohlížeč: " + m.ua); lines.push("") }
+  return new Response(lines.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
 async function feedback(req: Request, env: Env, m: string): Promise<Response> {
   const kv = env.ZEBRICEK;
   if (m === "POST") {
@@ -64,17 +84,15 @@ async function feedback(req: Request, env: Env, m: string): Promise<Response> {
     return json({ ok: true }, 201);
   }
   if (await limited(env.RL_ADM, req, "adm")) return json({ error: "Příliš mnoho pokusů." }, 429);
+  // jen čtení pro Clauda: klíč v adrese (?key=…), samostatný od hesla správce, jen GET
+  const rk = new URL(req.url).searchParams.get("key");
+  if (m === "GET" && rk && env.READ_HASH && same(hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rk))), env.READ_HASH.toLowerCase())) return feedbackRead(req, env);
   if (!(await isAdmin(req, env))) return json({ error: "Nepřihlášeno." }, 401);
   if (m === "DELETE") {
     const id = new URL(req.url).searchParams.get("id") ?? ""; if (!/^[0-9]{16}-[0-9a-f]{8}$/.test(id)) return json({ error: "Špatné id." }, 400);
     await kv.delete("fb:" + id); return json({ deleted: true });
   }
-  if (m === "GET") {
-    const keys: string[] = []; let cursor: string | undefined;
-    do { const r = await kv.list({ prefix: "fb:", cursor }); r.keys.forEach(k => keys.push(k.name)); cursor = r.list_complete || keys.length >= 500 ? undefined : r.cursor } while (cursor);
-    const items = (await Promise.all(keys.slice(0, 500).map(k => kv.get(k, "json")))).filter(Boolean);
-    return json({ count: items.length, items });
-  }
+  if (m === "GET") { const items = await feedbackItems(env); return json({ count: items.length, items }) }
   return json({ error: "Nepodporováno." }, 405);
 }
 
