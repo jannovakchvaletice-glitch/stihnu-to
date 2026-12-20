@@ -111,7 +111,7 @@ async function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
   for (const f of j.features ?? []) {
     const g = f.geometry, p = f.properties ?? {};
     if (!g || g.type !== "Point" || !Array.isArray(g.coordinates) || !p.gtfs_trip_id) continue;
-    if (p.state_position === "canceled" || p.state_position === "before_track") continue;
+    if (/^(canceled|before_track)/.test(String(p.state_position ?? ""))) continue; // before_track i before_track_delayed: vozidlo ještě jede předchozí spoj
     v.push({ t: p.gtfs_trip_id, l: p.gtfs_route_short_name ?? "", y: p.route_type ?? "", a: +(+g.coordinates[1]).toFixed(5), o: +(+g.coordinates[0]).toFixed(5),
       b: typeof p.bearing === "number" ? p.bearing : null, d: typeof p.delay === "number" ? p.delay : null, s: p.state_position ?? null });
   }

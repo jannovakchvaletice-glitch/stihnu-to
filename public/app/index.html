@@ -1548,7 +1548,7 @@ function normIt0(it){const tl=it.legs.filter(l=>l.mode!=='WALK'&&l.mode!=='BIKE'
   return{dep:Date.parse(f.startTime),sched:Date.parse(f.scheduledStartTime||f.startTime),delay:isoD(f.startTime,f.scheduledStartTime),line:lineOf(f),tno:tnoOf(f),head:f.headsign,isRail:RAIL.test(f.mode),
     track:f.from.track||f.from.scheduledTrack||'',trip:f.tripId,from:{id:f.from.stopId,name:f.from.name,lat:f.from.lat,lon:f.from.lon},arr:Date.parse(l.endTime),arrDelay:isoD(l.endTime,l.scheduledEndTime),
     toName:l.to.name,transfers:tl.length-1,chain:tl.map(lineOf),modes:tl.map(x=>x.mode),xfer:tl.slice(1).map(x=>x.from.name),agency:f.agencyName,rt:!!f.realTime,cancel:tl.some(x=>x.cancelled)}}
-function legPts(l){try{return l.legGeometry&&l.legGeometry.points?polyDec(l.legGeometry.points,l.legGeometry.precision||6):null}catch(e){return null}}
+function legPts(l){try{return l.legGeometry&&l.legGeometry.points?VT.despur(polyDec(l.legGeometry.points,l.legGeometry.precision||6)):null}catch(e){return null}}
 const ptOf=p=>({id:p.stopId||null,name:/^(START|END)$/.test(String(p.name||''))?'':p.name,lat:p.lat,lon:p.lon});
 function normIt(it){const o=normIt0(it);if(!o)return o;o.start=Date.parse(it.startTime);o.end=Date.parse(it.endTime);
   o.segs=it.legs.filter(l=>l.mode!=='BIKE'&&l.mode!=='CAR').map(l=>l.mode==='WALK'?{walk:true,from:ptOf(l.from),to:ptOf(l.to),dep:Date.parse(l.startTime),arr:Date.parse(l.endTime),dist:l.distance||null,coords:legPts(l)}
@@ -1587,7 +1587,7 @@ async function apiTrip(pick){ // aktuální čas odjezdu vybraného spoje z „n
   const j=await tr('v5/trip?tripId='+encodeURIComponent(pick.trip)+'&language=cs');const lg=(j.legs||[])[0];if(!lg)return null;
   const all=[lg.from,...(lg.intermediateStops||[]),lg.to];
   const p=all.find(s=>s.stopId===pick.stopId)||all.find(s=>norm(s.name)===norm(pick.name))||all.map(s=>({s,d:hav([s.lat,s.lon],[pick.lat,pick.lon])})).sort((a,b)=>a.d-b.d)[0]?.s;
-  let leg=null;try{const g=lg.legGeometry;const coords=polyDec(g.points,g.precision||6);
+  let leg=null;try{const g=lg.legGeometry;const coords=VT.despur(polyDec(g.points,g.precision||6));
     leg=mkLeg(all.map(s=>({p:[s.lat,s.lon],a:Date.parse(s.arrival||s.departure),d:Date.parse(s.departure||s.arrival),name:s.name,id:s.stopId})),coords)}catch(e){}
   if(!p)return{leg};
   return{ms:Date.parse(p.departure||p.arrival),delay:isoD(p.departure,p.scheduledDeparture),track:p.track||p.scheduledTrack||'',cancel:!!(p.cancelled||lg.cancelled),leg}}
@@ -1598,7 +1598,7 @@ async function apiVehicles(bounds,zoom){
   const s=new Date(Date.now()-60000),e=new Date(Date.now()+240000);
   const j=await tr('v5/map/trips?zoom='+zoom+'&min='+bounds.getSouth().toFixed(4)+','+bounds.getWest().toFixed(4)+'&max='+bounds.getNorth().toFixed(4)+','+bounds.getEast().toFixed(4)+'&startTime='+s.toISOString()+'&endTime='+e.toISOString());
   return j.map(x=>({id:x.trips[0].tripId,name:lineOf(x.trips[0]),full:x.trips[0].displayName,num:trainNum(x.trips[0]),mode:x.mode,isRail:RAIL.test(x.mode),dep:Date.parse(x.departure),arr:Date.parse(x.arrival),sdep:Date.parse(x.scheduledDeparture||x.departure),sarr:Date.parse(x.scheduledArrival||x.arrival),rt:!!x.realTime,
-    delay:isoD(x.departure,x.scheduledDeparture),from:x.from.name,to:x.to.name,g:mkRoute(polyDec(x.polyline,5))}))}
+    delay:isoD(x.departure,x.scheduledDeparture),from:x.from.name,to:x.to.name,g:mkRoute(VT.despur(polyDec(x.polyline,5)))}))}
 function demoVehicles(){ // ukázkové vlaky jedou po skutečných kolejích podle smyšleného řádu
   const now=Date.now(),out=[],h0=new Date(now);h0.setMinutes(0,0,0);
   for(let hh=-2;hh<=1;hh++)for(const [ln,type,m0,st] of D_LINES){const t0=h0.getTime()+hh*3600000+m0*60000,id=ln+'_'+m0+'_'+(t0/60000);
@@ -1642,6 +1642,72 @@ function tripHtml(i,v){
     (i.agency?'<div class="vag">'+esc(i.agency)+'</div>':'')+
     '<div class="vag">'+(v&&v.gps?'📡 Poloha: GPS (PID / Golemio)':'Poloha: odhad podle jízdního řádu')+'</div></div>'}
 
+/*VT-START*/
+/* ===== Plynulá poloha vozidel: jen dopředu po trase, GPS promítnutá na trasu, směr podle trasy ===== */
+const VT={S:new Map(),F:new Map(),
+  ang(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d},
+  brg(a,b){const r=Math.PI/180,y=(b[1]-a[1])*Math.cos(a[0]*r),x=b[0]-a[0];return (Math.atan2(y,x)/r+360)%360},
+  // výběžky v tvaru trasy: otočka > 150° a trasa se po vlastní stopě vrací (body před a za otočkou do 30 m od sebe)
+  despur(c,turn=150,gap=30){if(!c||c.length<5)return c;let pts=c.slice(),guard=0;
+    for(;;){if(guard++>60)break;const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+      const at=d=>{let i=1;while(i<pts.length-1&&cum[i]<d)i++;const s=(cum[i]-cum[i-1])||1,t=Math.max(0,Math.min(1,(d-cum[i-1])/s)),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
+      let cut=null;
+      for(let i=1;i<pts.length-1&&!cut;i++){const a=pts[i-1],b=pts[i],n=pts[i+1];if(hav(a,b)<.5||hav(b,n)<.5)continue;
+        if(VT.ang(VT.brg(a,b),VT.brg(b,n))<turn)continue;
+        let last=0;for(let s=2;s<=5000;s+=2){if(cum[i]-s<0||cum[i]+s>cum[cum.length-1])break;if(hav(at(cum[i]-s),at(cum[i]+s))>gap)break;last=s}
+        // skutečná ostrá zatáčka: větve se rychle rozbíhají → u výběžku jsou větve 20 m od otočky ještě skoro na sobě
+        if(last<20||hav(at(cum[i]-Math.min(20,last)),at(cum[i]+Math.min(20,last)))>8)continue;
+        let j=i-1;while(j>0&&cum[j-1]>=cum[i]-last)j--;let k=i+1;while(k<pts.length-1&&cum[k+1]<=cum[i]+last)k++;
+        while(j<i-1&&k>i+1&&hav(pts[j],pts[k])>gap){if(cum[i]-cum[j]>cum[k]-cum[i])j++;else k--}
+        if(hav(pts[j],pts[k])<=gap&&k-j>=2)cut=[j,k]}
+      if(!cut)break;pts=pts.slice(0,cut[0]+1).concat(pts.slice(cut[1]))}
+    return pts},
+  // vzdálenost podél trasy podle jízdního řádu
+  schedD(v,t){const L_=v.leg;if(L_&&L_.st&&L_.st.length){const st=L_.st;if(t<=st[0].d)return st[0].cum;
+      for(let i=0;i<st.length;i++){if(t>=st[i].a&&t<=st[i].d)return st[i].cum;if(i<st.length-1&&t>st[i].d&&t<st[i+1].a)return st[i].cum+(t-st[i].d)/((st[i+1].a-st[i].d)||1)*(st[i+1].cum-st[i].cum)}
+      return st[st.length-1].cum}
+    if(!v.g||t<v.dep-60000||t>v.arr+60000)return null;return Math.max(0,Math.min(1,(t-v.dep)/((v.arr-v.dep)||1)))*v.g.total},
+  // rychlost úseku podle jízdního řádu (m/s) v místě D; v zastávce 0
+  speed(v,D,t){const L_=v.leg;if(L_&&L_.st&&L_.st.length>1){const st=L_.st;
+      for(let i=0;i<st.length-1;i++)if(D>=st[i].cum-1&&D<st[i+1].cum){const dt=(st[i+1].a-st[i].d)/1000;return dt>0?(st[i+1].cum-st[i].cum)/dt:0}return 0}
+    return v.g&&v.arr>v.dep?v.g.total/((v.arr-v.dep)/1000):0},
+  // promítnout bod na trasu; při víc kandidátech (smyčky, zpáteční jízda) vybrat ten nejblíž dosavadní poloze
+  project(g,p,nearD,maxE=150){const c=g.coords,cum=g.cum,r=Math.PI/180,kx=Math.cos(p[0]*r)*111320,ky=110574;let best=null;
+    for(let i=1;i<c.length;i++){const ax=(c[i-1][1]-p[1])*kx,ay=(c[i-1][0]-p[0])*ky,bx=(c[i][1]-p[1])*kx,by=(c[i][0]-p[0])*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+      const t=L2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2)):0,ex=ax+dx*t,ey=ay+dy*t,e=Math.hypot(ex,ey);if(e>maxE)continue;
+      const D=cum[i-1]+(cum[i]-cum[i-1])*t,sc=nearD==null?e:Math.abs(D-nearD)+e;if(!best||sc<best.sc)best={D,e,sc}}
+    return best},
+  // jeden krok vyhlazení: k cíli dojíždět, nikdy necouvat
+  step(st,target,now,vs){const dt=(now-st.t)/1000;st.t=now;
+    if(dt>10||target-st.D>1500||(st.waitT&&now-st.waitT>60000)){st.D=target;st.waitT=0;return st.D}
+    if(target>=st.D){st.waitT=0;const vmax=Math.max(1.6*vs+3,3);st.D=Math.min(target,st.D+vmax*dt);return st.D}
+    const ahead=st.D-target;if(!st.waitT&&ahead>150)st.waitT=now;
+    if(ahead<=150)st.D+=Math.max(0,vs*(1-ahead/150))*dt;
+    return st.D},
+  // poloha vozidla v čase now; G = GPS záznam {a,o,b,s} nebo null, gAt = čas načtení GPS
+  pos(v,now,G,gAt){const g=v.leg?v.leg.g:v.g;if(!g||!g.coords||g.coords.length<2)return null;
+    let st=VT.S.get(v.id);const sD=VT.schedD(v,now);
+    let target=sD,off=null,src='est';
+    if(G){const pr=VT.project(g,[G.a,G.o],st?st.D:sD);
+      if(pr){src='gps';const moving=!/^at_stop/.test(G.s||'');target=Math.min(g.total,pr.D+(moving?VT.speed(v,pr.D,now)*Math.max(0,now-(gAt||now))/1000:0))}
+      else off={p:[G.a,G.o],b:G.b!=null?G.b:null}}
+    if(target==null&&!st)return off?{p:off.p,b:off.b||0,gps:true,off:true}:null;
+    if(target==null)target=st.D;
+    if(!st){st={D:target,t:now,waitT:0,gpsSeen:src==='gps'};VT.S.set(v.id,st)}
+    else if(src==='gps'&&!st.gpsSeen){st.gpsSeen=true;st.D=target;st.t=now;st.waitT=0} // první přechod z odhadu na GPS: jednou srovnat
+    else VT.step(st,target,now,VT.speed(v,st.D,now));
+    st.seen=now;
+    if(off)return{p:off.p,b:off.b!=null?off.b:polyAt(g,st.D).b,gps:true,off:true,D:st.D};
+    const q=polyAt(g,st.D);return q&&{p:q.p,b:q.b,gps:src==='gps',D:st.D}},
+  // GPS vozidlo bez spoje: plynulý přesun mezi dvěma GPS polohami (~3 s)
+  free(x,now){const k=x.t,to=[x.a,x.o];let f=VT.F.get(k);
+    if(!f){f={from:to,to,t0:now,b:x.b||0};VT.F.set(k,f)}
+    else if(f.to[0]!==to[0]||f.to[1]!==to[1]){const cur=VT.lerp(f,now);f.from=cur;f.to=to;f.t0=now;if(hav(cur,to)>2)f.b=x.b!=null?x.b:VT.brg(cur,to)}
+    f.seen=now;return{p:VT.lerp(f,now),b:f.b}},
+  lerp(f,now){const u=Math.max(0,Math.min(1,(now-f.t0)/3000));return[f.from[0]+(f.to[0]-f.from[0])*u,f.from[1]+(f.to[1]-f.from[1])*u]},
+  gc(now){VT.S.forEach((s,k)=>{if(now-(s.seen||0)>600000)VT.S.delete(k)});VT.F.forEach((s,k)=>{if(now-(s.seen||0)>120000)VT.F.delete(k)})}};
+/*VT-END*/
+
 /* --- poloha vozidla na trase a směr jízdy --- */
 function polyAt(g,dist){const c=g.coords,cum=g.cum;if(c.length<2)return c.length?{p:c[0],b:0}:null;dist=Math.max(0,Math.min(g.total,dist));
   let i=1;while(i<c.length-1&&cum[i]<dist)i++;const sl=(cum[i]-cum[i-1])||1,t=(dist-cum[i-1])/sl,a=c[i-1],b=c[i];
@@ -1669,30 +1735,44 @@ async function gpsTrip(g){if(DEMO||GPS.off||!g)return null;try{const r=await fet
   if(!r.ok)return null;const j=await r.json();const x=(j.v||[])[0];if(x){GPS.m.set(x.t,x)}return x||null}catch(e){return null}}
 const lnN=l=>String(l||'').replace(/^MHD\s*/i,'').replace(/\s+/g,'').toLowerCase();
 // náhradní párování, kdyby se ID spoje nepodařilo spárovat: stejná linka a nejbližší vozidlo do 2,5 km od odhadu
-function gpsNear(line,p){if(!p)return null;const n=lnN(line);let best=null,bd=2500;GPS.m.forEach(x=>{if(lnN(x.l)!==n)return;const d=hav(p,[x.a,x.o]);if(d<bd){bd=d;best=x}});return best}
-function gpsOf(v,p){if(Date.now()-GPS.at>90000)return null;const g=gtfsId(v.id);return (g&&GPS.m.get(g))||gpsNear(v.name,p&&p.p)}
+const gpsLive=x=>x&&!/^(before_track|canceled)/.test(x.s||'');
+// párování GPS ke spoji: 1) podle ID spoje, 2) náhradně stejná linka do 2,5 km, jen když GPS leží na trase spoje a směr jízdy souhlasí (< 100°)
+function gpsOf(v,used){if(Date.now()-GPS.at>90000)return null;const id=gtfsId(v.id);let x=id&&GPS.m.get(id);if(x)return gpsLive(x)&&!(used&&used.has(x.t))?x:null;
+  const g=v.leg?v.leg.g:v.g;if(!g||!g.coords||g.coords.length<2)return null;
+  const st=VT.S.get(v.id),estD=st?st.D:VT.schedD(v,Date.now());if(estD==null)return null;const est=polyAt(g,estD);if(!est)return null;
+  const n=lnN(v.name);let best=null;
+  GPS.m.forEach(c=>{if(!gpsLive(c)||(used&&used.has(c.t))||lnN(c.l)!==n||hav(est.p,[c.a,c.o])>2500)return;const pr=VT.project(g,[c.a,c.o],estD);if(!pr)return;
+    if(c.b!=null&&VT.ang(c.b,polyAt(g,pr.D).b)>=100)return;const sc=Math.abs(pr.D-estD);if(!best||sc<best.sc)best={c,sc}});
+  return best?best.c:null}
 function vehLayer(map){
   const o={list:[],mk:new Map(),last:0,busy:false};
   o.fetch=async()=>{if(!VEH_ON()||o.busy)return;o.busy=true;const bb=map.getBounds().pad(.25);try{[o.list]=await Promise.all([apiVehicles(bb,Math.max(8,Math.min(18,Math.round(map.getZoom())))),gpsLoad(bb)])}catch(e){o.err=e}o.busy=false;o.last=Date.now();o.draw()};
-  o.draw=()=>{const now=Date.now(),seen=new Set();
+  o.keepIds=new Set();
+  o.draw=()=>{const now=Date.now(),seen=new Set(),used=new Set();if(Math.random()<.02)VT.gc(now);
     if(!VEH_ON()){o.mk.forEach(m=>m.remove());o.mk.clear();return}
     const list=o.list.slice();if(S.pick&&S.pick.leg&&!list.some(v=>v.id===S.pick.trip))list.push({id:S.pick.trip,name:S.pick.line,isRail:true,delay:S.pick.delay||0,leg:S.pick.leg});
     // stejný spoj bývá v datech dvakrát (PID + celostátní data, jedna kopie se zpožděním, druhá podle jízdního řádu):
     // porovnají se polohy podle jízdního řádu a nechá se jen jedna – přednostně můj spoj, pak ta s hlášeným zpožděním
     const cands=[];
     for(const v of list){if(FOC&&FOC.v.id===v.id)continue;const mine=!!(S.pick&&v.id===S.pick.trip);if(!mine&&!v.isRail&&!VEH_BUS())continue;
-      const leg=mine&&S.pick.leg?S.pick.leg:v.leg,dl=(mine?S.pick.delay:v.delay)||0;
-      let P=leg?legPos(leg,now):vehPos(v,now);const G=gpsOf(v,P);v.gps=!!G;if(G)P={p:[G.a,G.o],b:G.b!=null?G.b:(P?P.b:0)};if(!P)continue;
+      const leg=mine&&S.pick.leg?S.pick.leg:v.leg,dl=(mine?S.pick.delay:v.delay)||0;const vv=leg&&leg!==v.leg?{...v,leg}:v;
+      const G=gpsOf(vv,used);if(G)used.add(G.t);const P=VT.pos(vv,now,G,GPS.at);v.gps=!!(P&&P.gps);if(!P)continue;
       const Ps=leg?legPos(leg,now-dl*60000):v.sdep&&v.sarr>v.sdep?polyAt(v.g,Math.max(0,Math.min(1,(now-v.sdep)/(v.sarr-v.sdep)))*v.g.total):P;
       cands.push({v,mine,P,Ps:Ps||P,key:String(v.name).replace(/\s+/g,'').toLowerCase(),num:mine?(S.pick.num||''):(v.num||'')})}
-    cands.sort((a,b)=>(b.mine-a.mine)||((b.v.rt?1:0)-(a.v.rt?1:0))||(Math.abs(b.v.delay||0)-Math.abs(a.v.delay||0)));
+    // stálost: kopie spoje vybraná minule má přednost (jinak by vozidlo přeskakovalo mezi kopiemi s různým zpožděním)
+    cands.sort((a,b)=>(b.mine-a.mine)||((o.keepIds.has(b.v.id)?1:0)-(o.keepIds.has(a.v.id)?1:0))||((b.v.gps?1:0)-(a.v.gps?1:0))||((b.v.rt?1:0)-(a.v.rt?1:0))||(Math.abs(b.v.delay||0)-Math.abs(a.v.delay||0)));
     const bd=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
     const same=(k,c)=>{const d=hav(k.P.p,c.P.p);if(k.num&&c.num)return k.num===c.num&&d<40000;
       return k.key===c.key&&(hav(k.Ps.p,c.Ps.p)<1500||d<600||(d<5000&&bd(k.P.b,c.P.b)<50))};
-    const keep=[];for(const c of cands){if(keep.some(k=>same(k,c)))continue;keep.push(c)}
+    const keep=[];for(const c of cands){if(keep.some(k=>same(k,c)))continue;keep.push(c)}o.keepIds=new Set(keep.map(k=>k.v.id));
+    // GPS vozidla PID bez spoje v jízdních řádech aplikace: skutečná poloha, štítek linky a „GPS“, bez trasy a akcí
+    if(Date.now()-GPS.at<90000){const bnd=map.getBounds().pad(.2);
+      GPS.m.forEach(x=>{if(!gpsLive(x)||used.has(x.t)||!bnd.contains([x.a,x.o]))return;const rail=x.y==='train';if(!rail&&!VEH_BUS())return;
+        if(keep.some(k=>lnN(k.v.name)===lnN(x.l)&&hav(k.P.p,[x.a,x.o])<400&&(x.b==null||VT.ang(x.b,k.P.b)<100)))return;
+        const P=VT.free(x,now);keep.push({v:{id:'g:'+x.t,name:x.l,isRail:rail,delay:x.d!=null?Math.round(x.d/60):0,gps:true,free:true,gx:x},mine:false,P})})}
     for(const {v,mine,P} of keep){seen.add(v.id);
       let m=o.mk.get(v.id);if(m&&m._gps!==v.gps){m.remove();o.mk.delete(v.id);m=null}if(!m||m._mine!==mine){if(m)m.remove();m=L.marker(P.p,{icon:vehIcon(mine?{...v,delay:S.pick.delay||0}:v,mine),interactive:true,keyboard:false,bubblingMouseEvents:false,zIndexOffset:mine?1000:0}).addTo(map);m._mine=mine;m._gps=v.gps;m._v=v;o.mk.set(v.id,m);
-        m.on('click',e=>{L.DomEvent.stop(e);o.open(m._v,m)})}
+        m.on('click',e=>{L.DomEvent.stop(e);if(m._v.free){L.popup({className:'vpw',offset:[0,-14],maxWidth:260}).setLatLng(m.getLatLng()).setContent('<div class="vpop"><div class="vh">'+badge(m._v.name,m._v.isRail?'RAIL':'BUS')+'</div>'+(m._v.delay>0?'<div class="vd"><span class="neg">Zpoždění '+m._v.delay+' min</span></div>':'')+'<div class="vag">📡 Poloha: GPS (PID / Golemio)</div><div class="vag">Spoj není v jízdních řádech aplikace – bez trasy a podrobností.</div></div>').openOn(map);return}o.open(m._v,m)})}
       else{m.setLatLng(P.p);m._v=v}if(o.pop&&o.popId===v.id)o.pop.setLatLng(P.p);const el=m.getElement&&m.getElement();const a=el&&el.querySelector('.va');if(a)a.style.transform='rotate('+P.b.toFixed(0)+'deg)'}
     o.mk.forEach((m,id)=>{if(!seen.has(id)){m.remove();o.mk.delete(id)}})};
   o.open=async(v,m)=>{o.popId=v.id;o.pop=L.popup({className:'vpw',offset:[0,-14],maxWidth:280,autoPanPaddingTopLeft:[20,80],autoPanPaddingBottomRight:[20,map===smap?sheetPx()+20:40]})
@@ -2162,17 +2242,19 @@ async function locVeh(d,stop){if(!stop)return;focStop();focMsg('Hledám spoj '+d
   let r=null;try{r=await apiTrip({trip:d.trip,stopId:d.stopId||stop.id,name:d.stopName||stop.name,lat:stop.lat,lon:stop.lon})}catch(e){}
   const leg=r&&r.leg;if(!leg||!leg.st||!leg.st.length){focMsg('Polohu spoje '+d.line+' se nepodařilo zjistit.');return}
   const v={id:d.trip,name:d.line,mode:d.mode,isRail:d.isRail,delay:(r.delay!=null?r.delay:d.delay)||0,leg},now=Date.now();
-  const g=gtfsId(v.id);let P=legPos(leg,now);
-  const gFind=async()=>{let x=g?await gpsTrip(g):null;if(!x&&!DEMO&&!GPS.off&&P){await gpsLoad(L.latLngBounds([P.p[0]-.05,P.p[1]-.08],[P.p[0]+.05,P.p[1]+.08]));x=gpsNear(v.name,G?[G.a,G.o]:P.p)}return x};
-  let G=null;G=await gFind();let gAt=Date.now(),gOk=G?gAt:0;v.gps=!!G;if(G)P={p:[G.a,G.o],b:G.b!=null?G.b:(P?P.b:0)};
+  const g=gtfsId(v.id),P0=legPos(leg,now);
+  const gFind=async()=>{let x=g?await gpsTrip(g):null;if(x&&!gpsLive(x))x=null;
+    if(!x&&!DEMO&&!GPS.off&&P0){const c=G?[G.a,G.o]:P0.p;await gpsLoad(L.latLngBounds([c[0]-.05,c[1]-.08],[c[0]+.05,c[1]+.08]));x=gpsOf(v)}return x};
+  let G=null;G=await gFind();let gAt=Date.now(),gOk=G?gAt:0;
+  const P=VT.pos(v,now,G,gAt);v.gps=!!(P&&P.gps);
   if(!P){focMsg('Spoj '+d.line+' už dojel do cílové zastávky.');return}
   const notYet=!G&&now<leg.st[0].d;
   const mk=L.marker(P.p,{icon:vehIcon(v,true),interactive:true,keyboard:false,bubblingMouseEvents:false,zIndexOffset:2000}).addTo(smap);
   const rot=b=>{const el=mk.getElement&&mk.getElement(),a=el&&el.querySelector('.va');if(a)a.style.transform='rotate('+b.toFixed(0)+'deg)'};rot(P.b);
-  FOC={mk,v,t:setInterval(async()=>{let Q=legPos(leg,Date.now());
-    if(Date.now()-gAt>15000){gAt=Date.now();const N=await gFind();if(N){G=N;gOk=gAt}else if(G&&Date.now()-gOk>90000)G=null;
-      if(!FOC||FOC.v!==v)return;if(!!G!==v.gps){v.gps=!!G;mk.setIcon(vehIcon(v,true))}}
-    if(G)Q={p:[G.a,G.o],b:G.b!=null?G.b:(Q?Q.b:0)};if(!Q)return focStop();mk.setLatLng(Q.p);rot(Q.b);if(VH.pop&&VH.popId===v.id)VH.pop.setLatLng(Q.p)},1000)};
+  let gT=gAt;
+  FOC={mk,v,t:setInterval(async()=>{
+    if(Date.now()-gT>15000){gT=Date.now();const N=await gFind();if(N){G=N;gOk=gAt=gT}else if(G&&Date.now()-gOk>90000)G=null;if(!FOC||FOC.v!==v)return}
+    const Q=VT.pos(v,Date.now(),G,gAt);if(!Q)return focStop();if(!!Q.gps!==v.gps){v.gps=!!Q.gps;mk.setIcon(vehIcon(v,true))}mk.setLatLng(Q.p);rot(Q.b);if(VH.pop&&VH.popId===v.id)VH.pop.setLatLng(Q.p)},250)};
   mk.on('click',e=>{L.DomEvent.stop(e);VH.open(v,mk)});
   setSheet('mid');const z=Math.max(14,Math.min(smap.getZoom(),16));
   setTimeout(()=>{const off=Math.min(sheetPx(),$('home').clientHeight*.7)/2;smap.setView(smap.unproject(smap.project(P.p,z).add([0,off]),z),z,{animate:true});
@@ -2495,10 +2577,13 @@ function centerMe(map){const go=()=>{if(!S.here)return;const z=Math.max(map.getZ
 function syncVehBtn(){const on=$('vehOn').checked,bus=$('vehBus').checked,ic=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+KICO[k]+'</svg>';
   vbtns.forEach(b=>{b.classList.toggle('on',on);b.innerHTML=!on?ic('vlak')+'<span>Spoje vyp.</span>':bus?ic('vlak')+ic('bus')+'<span>Všechny spoje</span>':ic('vlak')+'<span>Vlaky</span>';
     b.title=!on?'Zobrazit vlaky':bus?'Skrýt spoje':'Zobrazit i autobusy a MHD'})}
-const VH=vehLayer(smap);addVehBtn(smap);addMeBtn(smap);addBugBtn(smap);
+const VH=vehLayer(smap);if(DEMO)window.__dbg={GPS,VT,VH};addVehBtn(smap);addMeBtn(smap);addBugBtn(smap);
+// polohy vozidel překreslovat 4× za sekundu (plynulý pohyb); na pozadí nic
+setInterval(()=>{if(document.hidden)return;const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
+  if(home)VH.draw();if(run&&VRM)VRM.draw()},250);
 setInterval(()=>{const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
-  if(home){VH.draw();if(Date.now()-VH.last>30000)VH.fetch()}
-  if(run&&VRM){VRM.draw();if(Date.now()-VRM.last>30000)VRM.fetch()}},1000);
+  if(home&&Date.now()-VH.last>30000)VH.fetch();
+  if(run&&VRM&&Date.now()-VRM.last>30000)VRM.fetch()},1000);
 
 
 /* ================= VÝSLEDKY: historie dobíhání, body, žebříček ================= */
@@ -2665,7 +2750,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='47';$('verNo').textContent=APP_VER;
+const APP_VER='48';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}

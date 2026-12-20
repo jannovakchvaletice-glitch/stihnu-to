@@ -75,6 +75,23 @@ const MPP=3; // metrů na herní pixel
 let BB,W0,H0,world,KX,KY;
 const toW=(lat,lon)=>[(lon-BB[1])*KX,(BB[2]-lat)*KY];
 
+/* ---------- výběžky v tvaru trasy (stejně jako v aplikaci) ---------- */
+const VT={ang(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d},brg(a,b){const r=Math.PI/180,y=(b[1]-a[1])*Math.cos(a[0]*r),x=b[0]-a[0];return (Math.atan2(y,x)/r+360)%360},
+  despur(c,turn=150,gap=30){if(!c||c.length<5)return c;let pts=c.slice(),guard=0;
+    for(;;){if(guard++>60)break;const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+      const at=d=>{let i=1;while(i<pts.length-1&&cum[i]<d)i++;const s=(cum[i]-cum[i-1])||1,t=Math.max(0,Math.min(1,(d-cum[i-1])/s)),a=pts[i-1],b=pts[i];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
+      let cut=null;
+      for(let i=1;i<pts.length-1&&!cut;i++){const a=pts[i-1],b=pts[i],n=pts[i+1];if(hav(a,b)<.5||hav(b,n)<.5)continue;
+        if(VT.ang(VT.brg(a,b),VT.brg(b,n))<turn)continue;
+        let last=0;for(let s=2;s<=5000;s+=2){if(cum[i]-s<0||cum[i]+s>cum[cum.length-1])break;if(hav(at(cum[i]-s),at(cum[i]+s))>gap)break;last=s}
+        // skutečná ostrá zatáčka: větve se rychle rozbíhají → u výběžku jsou větve 20 m od otočky ještě skoro na sobě
+        if(last<20||hav(at(cum[i]-Math.min(20,last)),at(cum[i]+Math.min(20,last)))>8)continue;
+        let j=i-1;while(j>0&&cum[j-1]>=cum[i]-last)j--;let k=i+1;while(k<pts.length-1&&cum[k+1]<=cum[i]+last)k++;
+        while(j<i-1&&k>i+1&&hav(pts[j],pts[k])>gap){if(cum[i]-cum[j]>cum[k]-cum[i])j++;else k--}
+        if(hav(pts[j],pts[k])<=gap&&k-j>=2)cut=[j,k]}
+      if(!cut)break;pts=pts.slice(0,cut[0]+1).concat(pts.slice(cut[1]))}
+    return pts},};
+function hav(a,b){const r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,h=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*6371000*Math.asin(Math.sqrt(h))}
 /* ---------- dekódování polyline ---------- */
 function polyDec(s,pr){const f=10**(pr||5),pts=[];let i=0,la=0,lo=0;while(i<s.length){for(const k of[0,1]){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const v=r&1?~(r>>1):r>>1;if(k)lo+=v;else la+=v}pts.push([la/f,lo/f])}return pts}
 function decAny(x){ // mapová data: názvy oddělené – vybrat nejdelší platné dekódování (stejně jako v aplikaci)
@@ -157,12 +174,12 @@ async function loadLive(){
   const url='https://api.transitous.org/api/v5/map/trips?zoom=14&min='+BB[0]+','+BB[1]+'&max='+BB[2]+','+BB[3]+'&startTime='+s.toISOString()+'&endTime='+e.toISOString();
   const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
   const seen=new Map();
-  for(const x of j){const t=x.trips&&x.trips[0];if(!t)continue;const pts=polyDec(x.polyline,5).map(q=>toW(q[0],q[1]));if(pts.length<2)continue;
+  for(const x of j){const t=x.trips&&x.trips[0];if(!t)continue;const pts=VT.despur(polyDec(x.polyline,5)).map(q=>toW(q[0],q[1]));if(pts.length<2)continue;
     const v={id:t.tripId,line:lineOf(t),full:t.displayName||'',k:kindOf(x.mode,x.from&&x.from.name,x.to&&x.to.name),dep:Date.parse(x.departure),arr:Date.parse(x.arrival),
       delay:isoD(x.departure,x.scheduledDeparture),rt:!!x.realTime,from:x.from&&x.from.name,to:x.to&&x.to.name,head:t.headsign||'',r:mkRoute(pts)};
     // stejný spoj z více datových sad → jen jeden (podle linky a polohy)
     const key=v.line+'|'+Math.round(v.dep/60000);if(seen.has(key))continue;seen.set(key,1);VEH.push(v)}
-  const now=Date.now();VEH=VEH.filter(v=>v.arr>now-30000).filter((v,i,a)=>a.findIndex(w=>w.id===v.id&&w.dep===v.dep)===i)}
+  const now=Date.now();VEH=VEH.filter(v=>v.arr>now-30000).reverse().filter((v,i,a)=>a.findIndex(w=>w.id===v.id)===i).reverse()}
 function demoVeh(){ // smyšlený provoz po skutečných kolejích a silnicích
   const runs=c=>{const o=[];let cur=[];for(const q of c){if(q[0]>40&&q[1]>40&&q[0]<W0-40&&q[1]<H0-40)cur.push(q);else{if(cur.length>1)o.push(cur);cur=[]}}if(cur.length>1)o.push(cur);return o};
   const out=[],now=Date.now(),pick=(arr,n)=>{const rs=arr.flatMap(runs).map(c=>mkRoute(c)).filter(r=>r.total>150).sort((a,b)=>b.total-a.total),res=[];
@@ -177,7 +194,16 @@ async function refresh(){
   catch(e){live=false;VEH=demoVeh();$('note').innerHTML='<b>UKÁZKA</b> · ŽIVÁ DATA SE NEPODAŘILO NAČÍST – JEZDÍ SMYŠLENÝ PROVOZ'}}
 function posOf(v,now){
   if(v.demo){const L=v.r.total,d=((now/1000*v.sp/MPP*0.4+v.ph*L)%(2*L)),back=d>L,dd=back?2*L-d:d,p=along(v.r,dd);if(back)p.ang+=Math.PI;return p}
-  if(now>v.arr+20000)return null;const f=Math.max(0,Math.min(1,(now-v.dep)/Math.max(1,v.arr-v.dep)));return along(v.r,f*v.r.total)}
+  if(now>v.arr+20000)return null;const f=Math.max(0,Math.min(1,(now-v.dep)/Math.max(1,v.arr-v.dep))),target=f*v.r.total;
+  // jen dopředu: po obnově dat (jiné zpoždění) vozidlo necouvá, jen zpomalí či počká; skokem jen výjimečně
+  const vs=v.r.total/Math.max(1,(v.arr-v.dep)/1000);let st=SM.get(v.id);
+  if(!st){st={d:target,t:now,w:0};SM.set(v.id,st)}
+  else{const dt=(now-st.t)/1000;st.t=now;
+    if(dt>10||target-st.d>1500/MPP||(st.w&&now-st.w>60000)){st.d=target;st.w=0}
+    else if(target>=st.d){st.w=0;st.d=Math.min(target,st.d+(1.6*vs+3/MPP)*dt)}
+    else{const ah=st.d-target;if(!st.w&&ah>150/MPP)st.w=now;if(ah<=150/MPP)st.d+=Math.max(0,vs*(1-ah/(150/MPP)))*dt}}
+  return along(v.r,st.d)}
+const SM=new Map();
 
 /* ---------- kamera a vykreslení ---------- */
 const cv=$('c'),ctx=cv.getContext('2d');let DPR=1,cam={x:0,y:0,s:2},filt={V:true,B:true,M:true},sel=null,drawn=[];
