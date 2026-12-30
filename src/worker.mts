@@ -99,10 +99,14 @@ async function feedback(req: Request, env: Env, m: string): Promise<Response> {
 // ---- GPS polohy vozidel PID (Golemio, Operátor ICT) ----
 // Jedno volání Golemio za ~20 s na datové centrum; všichni uživatelé dostávají kopii z mezipaměti (podmínky: zákaz vytěžování).
 type GV = { t: string; l: string; y: string; a: number; o: number; b: number | null; d: number | null; s: string | null };
-let mem: { at: number; v: GV[] } | null = null;
-async function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
-  if (!env.GOLEMIO_TOKEN) return null;
-  if (mem && Date.now() - mem.at < 20000) return mem.v;
+let mem: { at: number; v: GV[] } | null = null, gpsBusy: Promise<GV[] | null> | null = null;
+// souběžné dotazy v jednom isolatu sdílejí jediné stažení (jinak po vypršení mezipaměti každý z nich volal Golemio zvlášť)
+function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
+  if (!env.GOLEMIO_TOKEN) return Promise.resolve(null);
+  if (mem && Date.now() - mem.at < 20000) return Promise.resolve(mem.v);
+  return gpsBusy ??= gpsLoad(env, ctx).finally(() => { gpsBusy = null });
+}
+async function gpsLoad(env: Env, ctx: any): Promise<GV[] | null> {
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/gps-v1");
   if (cache) { const c = await cache.match(ck); if (c) { const j = await c.json() as any; if (Date.now() - j.at < 25000) { mem = j; return j.v } } }
   const r = await fetch("https://api.golemio.cz/v2/public/vehiclepositions", { headers: { "X-Access-Token": env.GOLEMIO_TOKEN, "accept-encoding": "gzip" } });
