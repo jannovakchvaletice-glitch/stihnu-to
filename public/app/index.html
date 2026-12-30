@@ -2753,12 +2753,15 @@ $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown
 const APP_VER='48';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
-function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
+function applyUpd(){if(running()){updPending=true;window.__updP=true;return}try{sessionStorage.setItem('stihnu.updAt',String(Date.now()))}catch(e){}location.reload()}
+const updJust=()=>{try{return Date.now()-(+sessionStorage.getItem('stihnu.updAt')||0)<10*60e3}catch(e){return false}};
 async function checkUpd(manual){
   if(manual)$('updMsg').textContent='– kontroluji…';
   let nv=null;try{const t=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();nv=(t.match(/stihnu(?:-game)?-v(\d+)/)||[])[1]}catch(e){}
   if(!nv){if(manual)$('updMsg').textContent='– nelze ověřit (offline?)';return}
   if(+nv<=+APP_VER){if(manual)$('updMsg').textContent='– máte nejnovější verzi';return}
+  // pojistka proti smyčce: po nedávném pokusu o aktualizaci, který novou verzi nenačetl (nesoulad čísla v sw.js a v aplikaci), už samy neobnovujeme
+  if(!manual&&updJust())return;
   if(manual)$('updMsg').textContent='– stahuji verzi '+nv+'…';
   const r=await swReg();if(r){try{await r.update()}catch(e){}
     setTimeout(()=>{if(!updPending)applyUpd()},4000)} // pojistka, kdyby nepřišel controllerchange
