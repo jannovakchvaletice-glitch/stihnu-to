@@ -2204,7 +2204,7 @@ async function nearNow(force){
   if(!NEAR&&fresh){NEAR={at:c.at,stops:c.stops,deps:c.deps,routes:{},t:c.t,cached:true};renderNear()}
   else if(!NEAR){ul.classList.remove('hidden');ul.innerHTML='<li class="hd">Hledám odjezdy kolem vás…</li>'}
   if(NEAR&&!force&&!NEAR.cached&&Date.now()-NEAR.t<60000&&hav(NEAR.at,S.here)<80){renderNear();return}
-  try{const all=await apiStopsNear(S.here[0],S.here[1],600),groups=[];
+  try{const all=await apiStopsNear(S.here[0],S.here[1],DEMO?900:600),groups=[]; // ukázková výchozí poloha je 650 m od nejbližší ukázkové zastávky
     for(const s0 of all){const k=stopKey(s0.name);if(groups.some(g=>g.k===k&&hav([g.lat,g.lon],[s0.lat,s0.lon])<250))continue;groups.push({...s0,k})}
     const stops=groups.slice(0,3);if(!stops.length){NEAR=null;mapHintPlain('V okolí 600 m není zastávka.');return}
     const lists=await Promise.all(stops.map(st=>apiBoard(st,25).catch(()=>[])));let deps=[];
