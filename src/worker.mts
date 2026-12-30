@@ -221,7 +221,7 @@ async function api(req: Request, env: Env, path: string, ctx?: any): Promise<Res
   }
   if (path === "/api/board" && m === "GET") {
     if (await limited(env.RL_BOARD, req, "board")) return json({ error: "Příliš mnoho požadavků." }, 429);
-    const d = Number(new URL(req.url).searchParams.get("days")), days = [7, 30, 0].includes(d) ? d : 7;
+    const dq = new URL(req.url).searchParams.get("days"), d = dq === null || dq.trim() === "" ? 7 : Number(dq), days = [7, 30, 0].includes(d) ? d : 7;
     let me: string | null = null;
     if (req.headers.get("authorization")) { try { me = (await auth(s, req.headers.get("authorization"))).uid } catch { /* anonymně */ } }
     return json(await board(s, days, me));
