@@ -26,7 +26,7 @@ ok(ua.nick === "Honza", "přihlášení tokenem");
 await rejects(auth(s, "Bearer " + a.uid + ":" + "0".repeat(48)), 401, "špatný token");
 await rejects(auth(s, null), 401, "bez přihlášení");
 
-const run = (o: object) => ({ id: now + Math.random() * 1e6 | 0, date: now - 60e3, stop: "Kutná Hora hl.n.", line: "R9", status: "ok", dist: 1200, dur: 480, avg: 99, margin: 25, ...o });
+const run = (o: object) => ({ id: Math.floor(now + Math.random() * 1e6), date: now - 60e3, stop: "Kutná Hora hl.n.", line: "R9", status: "ok", dist: 1200, dur: 480, avg: 99, margin: 25, ...o });
 ok(validateRun(run({})).avg === 9, "rychlost přepočítá server (klient poslal 99)");
 ok(scoreOf({ status: "ok", dist: 1200, avg: 9, margin: 25 }) === 24 + 16 + 25, "body: 24 + 16 + 25");
 const r1 = await addRuns(s, ua, [run({ id: 1 }), run({ id: 2, dist: 3000, dur: 300 }), run({ id: 3, status: "missed", margin: -40 }), run({ id: 4, dist: 50 })]);

@@ -5,14 +5,18 @@
   "description": "Stihnu to? – průběžně ukazuje, zda stihnete spoj a jak rychle musíte jít. Veřejný žebříček dobíhání.",
   "license": "MIT",
   "scripts": {
-    "test": "node --experimental-strip-types test/core.test.mts",
+    "test": "node --experimental-strip-types test/core.test.mts && node --experimental-strip-types test/worker.test.mts",
+    "test:e2e": "playwright test",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@netlify/functions": "^6.1.2",
+    "@playwright/test": "^1.63.0",
+    "leaflet": "^1.9.4",
     "wrangler": "^4.173.1"
   }
 }
