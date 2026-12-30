@@ -2141,7 +2141,7 @@ function listClick(e){const P=curP();if(!P)return;const g2=e.target.closest('[da
   if(P.sel&&P.sel.k===cKey(x)&&P.sel.v===v&&!P.sel.auto){P.sel=null;clearItMap()}else{P.sel={k:cKey(x),v};showSel(P)}
   renderConns(P);if(P.sel){const el=ulOf(P).querySelector('li.cn.sel');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 $('conns').addEventListener('click',listClick);$('fast').addEventListener('click',listClick);
-setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps){renderBoard();boardBoosts()}else if(NEAR&&!tapHold){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
+setInterval(()=>{if(document.hidden||$('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps){renderBoard();boardBoosts()}else if(NEAR&&!tapHold){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
 
 /* ================= NEJRYCHLEJI KAM? (karta Mapa): cíl → spojení z místa, kde stojím ================= */
 function closeFast(){S.fast=null;S.assign=null;$('q').placeholder='Nejrychleji kam?';clearItMap();$('fast').classList.add('hidden');$('fast').innerHTML='';if(dMk){dMk.remove();dMk=null}
@@ -2252,7 +2252,7 @@ async function locVeh(d,stop){if(!stop)return;focStop();focMsg('Hledám spoj '+d
   const mk=L.marker(P.p,{icon:vehIcon(v,true),interactive:true,keyboard:false,bubblingMouseEvents:false,zIndexOffset:2000}).addTo(smap);
   const rot=b=>{const el=mk.getElement&&mk.getElement(),a=el&&el.querySelector('.va');if(a)a.style.transform='rotate('+b.toFixed(0)+'deg)'};rot(P.b);
   let gT=gAt;
-  FOC={mk,v,t:setInterval(async()=>{
+  FOC={mk,v,t:setInterval(async()=>{if(document.hidden)return;
     if(Date.now()-gT>15000){gT=Date.now();const N=await gFind();if(N){G=N;gOk=gAt=gT}else if(G&&Date.now()-gOk>90000)G=null;if(!FOC||FOC.v!==v)return}
     const Q=VT.pos(v,Date.now(),G,gAt);if(!Q)return focStop();if(!!Q.gps!==v.gps){v.gps=!!Q.gps;mk.setIcon(vehIcon(v,true))}mk.setLatLng(Q.p);rot(Q.b);if(VH.pop&&VH.popId===v.id)VH.pop.setLatLng(Q.p)},250)};
   mk.on('click',e=>{L.DomEvent.stop(e);VH.open(v,mk)});
@@ -2581,7 +2581,7 @@ const VH=vehLayer(smap);if(DEMO)window.__dbg={GPS,VT,VH};addVehBtn(smap);addMeBt
 // polohy vozidel překreslovat 4× za sekundu (plynulý pohyb); na pozadí nic
 setInterval(()=>{if(document.hidden)return;const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
   if(home)VH.draw();if(run&&VRM)VRM.draw()},250);
-setInterval(()=>{const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
+setInterval(()=>{if(document.hidden)return;const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden'); // na pozadí se mapa nekreslí – nestahovat pro ni data
   if(home&&Date.now()-VH.last>30000)VH.fetch();
   if(run&&VRM&&Date.now()-VRM.last>30000)VRM.fetch()},1000);
 
