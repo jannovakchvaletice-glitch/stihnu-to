@@ -1729,7 +1729,7 @@ const gtfsId=id=>{const m=String(id||'').match(/PID_(\d+_\d+_\d+)/);return m?m[1
 async function gpsLoad(b){if(DEMO||GPS.off||GPS.busy)return;
   const has=GPS.bb&&GPS.bb.contains(b);if(has&&Date.now()-GPS.at<15000)return;GPS.busy=true;
   try{const r=await fetch('/api/gps?bb='+[b.getNorth(),b.getWest(),b.getSouth(),b.getEast()].map(x=>x.toFixed(3)).join(','));
-    if(r.status===503||r.status===404){GPS.off=true}else if(r.ok){const j=await r.json();GPS.m=new Map((j.v||[]).map(x=>[x.t,x]));GPS.at=Date.now();GPS.bb=b}}
+    if(r.status===503||r.status===404){GPS.off=true}else if(r.ok){const j=await r.json();GPS.m=new Map((j.v||[]).map(x=>[x.t,x]));GPS.at=Date.now()-Math.min(Math.max(+j.age||0,0),120000);GPS.bb=b}}
   catch(e){}GPS.busy=false}
 async function gpsTrip(g){if(DEMO||GPS.off||!g)return null;try{const r=await fetch('/api/gps?trip='+encodeURIComponent(g));if(r.status===503){GPS.off=true;return null}
   if(!r.ok)return null;const j=await r.json();const x=(j.v||[])[0];if(x){GPS.m.set(x.t,x)}return x||null}catch(e){return null}}

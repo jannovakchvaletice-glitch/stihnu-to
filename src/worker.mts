@@ -99,6 +99,7 @@ async function feedback(req: Request, env: Env, m: string): Promise<Response> {
 // ---- GPS polohy vozidel PID (Golemio, Operátor ICT) ----
 // Jedno volání Golemio za ~20 s na datové centrum; všichni uživatelé dostávají kopii z mezipaměti (podmínky: zákaz vytěžování).
 type GV = { t: string; l: string; y: string; a: number; o: number; b: number | null; d: number | null; s: string | null };
+const STALE = 90000;
 let mem: { at: number; v: GV[] } | null = null, gpsBusy: Promise<GV[] | null> | null = null;
 // souběžné dotazy v jednom isolatu sdílejí jediné stažení (jinak po vypršení mezipaměti každý z nich volal Golemio zvlášť)
 function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
@@ -110,7 +111,7 @@ async function gpsLoad(env: Env, ctx: any): Promise<GV[] | null> {
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/gps-v1");
   if (cache) { const c = await cache.match(ck); if (c) { const j = await c.json() as any; if (Date.now() - j.at < 25000) { mem = j; return j.v } } }
   const r = await fetch("https://api.golemio.cz/v2/public/vehiclepositions", { headers: { "X-Access-Token": env.GOLEMIO_TOKEN, "accept-encoding": "gzip" } });
-  if (!r.ok) { console.error("golemio", r.status, (await r.text()).slice(0, 200)); return mem?.v ?? null }
+  if (!r.ok) { console.error("golemio", r.status, (await r.text()).slice(0, 200)); return mem && Date.now() - mem.at < STALE ? mem.v : null } // při výpadku jen krátce stará data, pak 502
   const j: any = await r.json(), v: GV[] = [];
   for (const f of j.features ?? []) {
     const g = f.geometry, p = f.properties ?? {};
@@ -133,7 +134,7 @@ async function gps(req: Request, env: Env, ctx: any): Promise<Response> {
   if (trip) v = all.filter(x => x.t === trip);
   else if (bb.length === 4 && bb.every(Number.isFinite)) { const [n, w, s, e] = bb; v = all.filter(x => x.a <= n && x.a >= s && x.o >= w && x.o <= e).slice(0, 1500) }
   else return json({ error: "Chybí oblast (bb) nebo spoj (trip)." }, 400);
-  return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
+  return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), age: mem ? Math.max(0, Date.now() - mem.at) : 0, src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
 }
 
 // ---- vyhledávání míst: Photon + Nominatim (OpenStreetMap), sloučené, s mezipamětí ----
