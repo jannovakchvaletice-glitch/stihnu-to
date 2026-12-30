@@ -971,6 +971,7 @@ em.arrT{display:block;font-style:normal;font:700 13px/1.25 Manrope,system-ui,san
 .measbar{margin:6px 0}.measbar small{display:block;font-size:13px;opacity:.85;margin-top:4px}
 .measbar .measgo{width:100%;min-height:52px;font:800 18px Manrope,system-ui,sans-serif;border:0;border-radius:14px;background:#fff;color:#14202b}
 .measbar .measw{min-height:40px;font:700 14px Manrope,system-ui,sans-serif;border-radius:12px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.15);color:inherit;padding:0 12px}
+body[data-mode=spojeni] #smap .vbtn:not(.mebtn):not(.bugbtn){display:none}
 </style>
 </head>
 <body>
@@ -1273,7 +1274,7 @@ $('setOpen').addEventListener('click',()=>view('settings'));
 $('setBack').addEventListener('click',()=>view('home'));
 
 /* ================= režimy ================= */
-function setMode(m){S.mode=m;store.set('mode',m);clearItMap();$('q').placeholder=m==='spoj'?'Nejrychleji kam?':'Hledat místo…';if(m!=='spoj')$('fast').classList.add('hidden');else if(S.fast){$('fast').classList.remove('hidden');$('deps').classList.add('hidden')}
+function setMode(m){S.mode=m;store.set('mode',m);document.body.dataset.mode=m;clearItMap();$('q').placeholder=m==='spoj'?'Nejrychleji kam?':'Hledat místo…';if(m!=='spoj')$('fast').classList.add('hidden');else if(S.fast){$('fast').classList.remove('hidden');$('deps').classList.add('hidden')}
   [['mSpoj','spoj'],['mConn','spojeni'],['mTren','trenink']].forEach(([id,v])=>$(id).classList.toggle('on',m===v));
   $('destBox').classList.toggle('hidden',m==='spojeni');$('destHead').classList.toggle('hidden',m==='spojeni');$('connBox').classList.toggle('hidden',m!=='spojeni');
   $('dep').classList.add('hidden');$('act').classList.toggle('hidden',m!=='trenink');$('dur').classList.toggle('hidden',m!=='trenink');$('quickT').classList.toggle('hidden',m!=='trenink');
@@ -1746,10 +1747,12 @@ function gpsOf(v,used){if(Date.now()-GPS.at>90000)return null;const id=gtfsId(v.
   return best?best.c:null}
 function vehLayer(map){
   const o={list:[],mk:new Map(),last:0,busy:false};
-  o.fetch=async()=>{if(!VEH_ON()||o.busy)return;o.busy=true;const bb=map.getBounds().pad(.25);try{[o.list]=await Promise.all([apiVehicles(bb,Math.max(8,Math.min(18,Math.round(map.getZoom())))),gpsLoad(bb)])}catch(e){o.err=e}o.busy=false;o.last=Date.now();o.draw()};
+  // na kartě Spojení se živá vozidla na hlavní mapě nezobrazují ani nestahují (zpomalovala aplikaci)
+  const hideHere=()=>map===smap&&S.mode==='spojeni';
+  o.fetch=async()=>{if(!VEH_ON()||o.busy||hideHere())return;o.busy=true;const bb=map.getBounds().pad(.25);try{[o.list]=await Promise.all([apiVehicles(bb,Math.max(8,Math.min(18,Math.round(map.getZoom())))),gpsLoad(bb)])}catch(e){o.err=e}o.busy=false;o.last=Date.now();o.draw()};
   o.keepIds=new Set();
   o.draw=()=>{const now=Date.now(),seen=new Set(),used=new Set();if(Math.random()<.02)VT.gc(now);
-    if(!VEH_ON()){o.mk.forEach(m=>m.remove());o.mk.clear();return}
+    if(!VEH_ON()||hideHere()){o.mk.forEach(m=>m.remove());o.mk.clear();if(o.pop&&hideHere()){smap.closePopup(o.pop)}return}
     const list=o.list.slice();if(S.pick&&S.pick.leg&&!list.some(v=>v.id===S.pick.trip))list.push({id:S.pick.trip,name:S.pick.line,isRail:true,delay:S.pick.delay||0,leg:S.pick.leg});
     // stejný spoj bývá v datech dvakrát (PID + celostátní data, jedna kopie se zpožděním, druhá podle jízdního řádu):
     // porovnají se polohy podle jízdního řádu a nechá se jen jedna – přednostně můj spoj, pak ta s hlášeným zpožděním
@@ -2750,7 +2753,7 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='49';$('verNo').textContent=APP_VER;
+const APP_VER='50';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
 function applyUpd(){if(running()){updPending=true;window.__updP=true;return}try{sessionStorage.setItem('stihnu.updAt',String(Date.now()))}catch(e){}location.reload()}

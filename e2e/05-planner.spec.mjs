@@ -1,6 +1,6 @@
 // 5. Plánovač Spojení
 import { test, expect } from '@playwright/test';
-import { openApp, watchErrors, Mock, STOPS, trip, ME } from './helpers/mock.mjs';
+import { openApp, watchErrors, Mock, STOPS, trip, ME, T0, min } from './helpers/mock.mjs';
 
 test('Spojení: hledání, příjezd, přestupy, Jen přímé, Jen PID, detail, mapa trasy, VYRAZIT', async ({ page }) => {
   const errs = watchErrors(page);
@@ -59,4 +59,20 @@ test('Spojení: zadání času odjezdu a „příjezd do“', async ({ page }) =
   const timeInputs = await page.locator('#connBox input[type=time], #connBox input[type=datetime-local], #connBox [data-arrive]').count();
   test.info().annotations.push({ type: 'zjištění', description: 'ovládací prvky pro čas / příjezd do v plánovači: ' + timeInputs });
   console.log('ZJIŠTĚNÍ: prvky pro volbu času / „příjezd do“ v plánovači Spojení:', timeInputs);
+});
+
+test('Spojení: na mapě se nezobrazují ani nestahují živá vozidla; po návratu na Mapu se vrátí', async ({ page }) => {
+  const errs = watchErrors(page);
+  const m = new Mock(page); await m.install(page.context());
+  await openApp(page, { mock: m, time: T0 + min(11) });        // S28 jede 10:09–10:17
+  await expect.poll(() => page.locator('#smap .veh').count()).toBeGreaterThan(0);
+  await page.locator('#mConn').click();
+  await expect(page.locator('#smap .veh')).toHaveCount(0);
+  await expect(page.locator('#smap .vbtn:not(.mebtn):not(.bugbtn)')).toBeHidden();
+  m.reset(); await page.waitForTimeout(3000);
+  expect(m.count('transitous', 'v5/map/trips') + m.count('api', 'gps')).toBe(0);
+  await expect(page.locator('#smap .veh')).toHaveCount(0);
+  await page.locator('#mSpoj').click();
+  await expect.poll(() => page.locator('#smap .veh').count(), { timeout: 40000 }).toBeGreaterThan(0);
+  expect(errs).toEqual([]);
 });
