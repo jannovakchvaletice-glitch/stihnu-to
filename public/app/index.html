@@ -1806,7 +1806,7 @@ async function loadDeps(lat,lon,tapped){
     if(!tapped||cand.length===1||(cand[0].d<35&&(!cand[1]||cand[1].d>120)))return chooseStop(cand[0]);
     stopLayer=L.layerGroup().addTo(smap);
     cand.forEach((c,i)=>{L.circleMarker([c.lat,c.lon],{radius:9,color:'#fff',weight:3,fillColor:c.rail?'#0f1720':'#2457f5',fillOpacity:1,bubblingMouseEvents:false})
-      .bindTooltip(c.name,{permanent:true,direction:'top',className:'stl',offset:[0,-8]}).on('click',e=>{L.DomEvent.stop(e);chooseStop(c)}).addTo(stopLayer)});
+      .bindTooltip(esc(c.name),{permanent:true,direction:'top',className:'stl',offset:[0,-8]}).on('click',e=>{L.DomEvent.stop(e);chooseStop(c)}).addTo(stopLayer)});
     fitHome(L.latLngBounds([[lat,lon],...cand.map(c=>[c.lat,c.lon])]).pad(.15),17);
     depData=null;S.stopCand=cand;
     ul.innerHTML='<li class="hd"><span style="flex:1 1 100%">Která zastávka? Klepněte na ni v seznamu nebo v mapě.</span></li>'+
@@ -1814,7 +1814,7 @@ async function loadDeps(lat,lon,tapped){
   catch(e){ul.innerHTML='<li class="hd">Zastávky se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 function chooseStop(st){
   clearStops();const ul=$('deps');
-  stopLayer=L.layerGroup().addTo(smap);L.circleMarker([st.lat,st.lon],{radius:10,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false}).bindTooltip(st.name,{permanent:true,direction:'top',className:'stl',offset:[0,-9]}).addTo(stopLayer);
+  stopLayer=L.layerGroup().addTo(smap);L.circleMarker([st.lat,st.lon],{radius:10,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false}).bindTooltip(esc(st.name),{permanent:true,direction:'top',className:'stl',offset:[0,-9]}).addTo(stopLayer);
   depData={st};S.dest={lat:st.lat,lon:st.lon,name:st.name};store.set('dest',S.dest);if(dMk){dMk.remove();dMk=null}showDest();S.prev=null;routePreview();
   ul.innerHTML='<li class="hd">Načítám odjezdy: '+esc(st.name)+'…</li>';showBoard();
   if(S.here)getRoute(S.here.slice(),[st.lat,st.lon]).then(r=>{if(depData&&depData.st===st){depData.route=r;renderBoard();boardBoosts()}})}
