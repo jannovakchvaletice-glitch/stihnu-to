@@ -163,7 +163,8 @@ async function nominatim(q: string, lat?: number, lon?: number): Promise<GH[]> {
 async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   if (await limited(env.RL_GEO, req, "geo")) return json({ error: "Příliš mnoho hledání, zkuste to za chvíli." }, 429);
   const u = new URL(req.url), q = (u.searchParams.get("q") ?? "").trim().slice(0, 120);
-  const lat = u.searchParams.has("lat") ? +(+u.searchParams.get("lat")!).toFixed(2) : undefined, lon = u.searchParams.has("lon") ? +(+u.searchParams.get("lon")!).toFixed(2) : undefined;
+  const num = (k: string, max: number) => { const s = u.searchParams.get(k), n = s === null || s.trim() === "" ? NaN : Number(s); return Number.isFinite(n) && Math.abs(n) <= max ? +n.toFixed(2) : undefined };
+  let lat = num("lat", 90), lon = num("lon", 180); if (lat === undefined || lon === undefined) lat = lon = undefined; // neplatná poloha se ignoruje (dřív šlo NaN do dotazů na Photon/Nominatim i do řazení)
   if (q.length < 2) return json([]);
   const dbg = u.searchParams.has("dbg"); DBG.length = 0;
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
