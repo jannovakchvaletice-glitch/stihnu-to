@@ -1182,7 +1182,7 @@ em.arrT{display:block;font-style:normal;font:700 13px/1.25 Manrope,system-ui,san
   </div>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="leaflet.js"></script>
 <script>
 {
 /* ================= pomocné ================= */
@@ -1729,7 +1729,7 @@ const gtfsId=id=>{const m=String(id||'').match(/PID_(\d+_\d+_\d+)/);return m?m[1
 async function gpsLoad(b){if(DEMO||GPS.off||GPS.busy)return;
   const has=GPS.bb&&GPS.bb.contains(b);if(has&&Date.now()-GPS.at<15000)return;GPS.busy=true;
   try{const r=await fetch('/api/gps?bb='+[b.getNorth(),b.getWest(),b.getSouth(),b.getEast()].map(x=>x.toFixed(3)).join(','));
-    if(r.status===503||r.status===404){GPS.off=true}else if(r.ok){const j=await r.json();GPS.m=new Map((j.v||[]).map(x=>[x.t,x]));GPS.at=Date.now();GPS.bb=b}}
+    if(r.status===503||r.status===404){GPS.off=true}else if(r.ok){const j=await r.json();GPS.m=new Map((j.v||[]).map(x=>[x.t,x]));GPS.at=Date.now()-Math.min(Math.max(+j.age||0,0),120000);GPS.bb=b}}
   catch(e){}GPS.busy=false}
 async function gpsTrip(g){if(DEMO||GPS.off||!g)return null;try{const r=await fetch('/api/gps?trip='+encodeURIComponent(g));if(r.status===503){GPS.off=true;return null}
   if(!r.ok)return null;const j=await r.json();const x=(j.v||[])[0];if(x){GPS.m.set(x.t,x)}return x||null}catch(e){return null}}
@@ -1789,16 +1789,16 @@ async function nearestDeps(){if(!S.here){$('homeMsg').textContent='Zatím nezná
   const ul=$('deps');ul.innerHTML='<li class="hd">Hledám nejbližší zastávku…</li>';
   try{const f=await apiStopsNear(S.here[0],S.here[1],1500);if(!f.length){ul.innerHTML='<li class="hd">V okolí 1,5 km není zastávka.</li>';return}loadDeps(f[0].lat,f[0].lon)}catch(e){ul.innerHTML='<li class="hd">Zastávky se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 /* klepnutí do mapy: zvýraznit zastávky v okolí a nechat vybrat; samo se vybere jen jednoznačná */
-let stopLayer=null,tapMk=null;
+let stopLayer=null,tapMk=null,tapHold=false; // tapHold: v seznamu je nabídka zastávek / hláška po klepnutí do mapy – nepřepisovat ji přehledem „Teď kolem mě“
 const stopKey=n=>norm(n).replace(/hlavni nadrazi|hl n\b/g,'hln').replace(/\s+/g,'');
-function clearStops(){if(stopLayer){stopLayer.remove();stopLayer=null}if(tapMk){tapMk.remove();tapMk=null}}
+function clearStops(){tapHold=false;if(stopLayer){stopLayer.remove();stopLayer=null}if(tapMk){tapMk.remove();tapMk=null}}
 async function loadDeps(lat,lon,tapped){
   const ul=$('deps');if(S.mode!=='spoj'){ul.innerHTML='';ul.classList.add('hidden');return}
   ul.classList.remove('hidden');openSheet();ul.innerHTML='<li class="hd">Hledám zastávky v okolí…</li>';clearStops();
   if(tapped){tapMk=L.circleMarker([lat,lon],{radius:7,color:'#0f1720',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(smap)}
   try{const all=await apiStopsNear(lat,lon,tapped?450:300);
     if(!all.length){depData=null;S.planTo={lat,lon,name:S.dest&&S.dest.name!=='Bod na mapě'?S.dest.name:'vybrané místo'};
-      ul.innerHTML='<li class="hd"><span style="flex:1 1 100%">Tady není zastávka. Klepněte blíž k nádraží či zastávce, nebo si nechte najít spojení až sem.</span><button data-act="planhere" class="pri">Najít spojení sem</button></li>';return}
+      ul.innerHTML='<li class="hd"><span style="flex:1 1 100%">Tady není zastávka. Klepněte blíž k nádraží či zastávce, nebo si nechte najít spojení až sem.</span><button data-act="planhere" class="pri">Najít spojení sem</button></li>';tapHold=true;return}
     // stejná zastávka bývá v datech víckrát (nástupiště, PID / celostátní data) – sloučit podle názvu a blízkosti
     const groups=[];for(const s0 of all){const k=stopKey(s0.name);const g=groups.find(g=>g.k===k&&hav([g.lat,g.lon],[s0.lat,s0.lon])<250);
       if(g){g.rail=g.rail||s0.rail;continue}groups.push({...s0,k})}
@@ -1806,15 +1806,15 @@ async function loadDeps(lat,lon,tapped){
     if(!tapped||cand.length===1||(cand[0].d<35&&(!cand[1]||cand[1].d>120)))return chooseStop(cand[0]);
     stopLayer=L.layerGroup().addTo(smap);
     cand.forEach((c,i)=>{L.circleMarker([c.lat,c.lon],{radius:9,color:'#fff',weight:3,fillColor:c.rail?'#0f1720':'#2457f5',fillOpacity:1,bubblingMouseEvents:false})
-      .bindTooltip(c.name,{permanent:true,direction:'top',className:'stl',offset:[0,-8]}).on('click',e=>{L.DomEvent.stop(e);chooseStop(c)}).addTo(stopLayer)});
+      .bindTooltip(esc(c.name),{permanent:true,direction:'top',className:'stl',offset:[0,-8]}).on('click',e=>{L.DomEvent.stop(e);chooseStop(c)}).addTo(stopLayer)});
     fitHome(L.latLngBounds([[lat,lon],...cand.map(c=>[c.lat,c.lon])]).pad(.15),17);
-    depData=null;S.stopCand=cand;
+    depData=null;S.stopCand=cand;tapHold=true;
     ul.innerHTML='<li class="hd"><span style="flex:1 1 100%">Která zastávka? Klepněte na ni v seznamu nebo v mapě.</span></li>'+
       cand.map((c,i)=>'<li class="d stc" data-c="'+i+'"><span class="t">'+Math.round(c.d)+' m</span>'+badge(c.rail?'vlak':'bus',c.rail?'REGIONAL_RAIL':'BUS')+'<div class="hw"><div class="hs">'+esc(c.name)+'</div></div><span class="pl">›</span></li>').join('')}
   catch(e){ul.innerHTML='<li class="hd">Zastávky se nepodařilo načíst ('+esc(e.message||e)+').</li>'}}
 function chooseStop(st){
   clearStops();const ul=$('deps');
-  stopLayer=L.layerGroup().addTo(smap);L.circleMarker([st.lat,st.lon],{radius:10,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false}).bindTooltip(st.name,{permanent:true,direction:'top',className:'stl',offset:[0,-9]}).addTo(stopLayer);
+  stopLayer=L.layerGroup().addTo(smap);L.circleMarker([st.lat,st.lon],{radius:10,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false}).bindTooltip(esc(st.name),{permanent:true,direction:'top',className:'stl',offset:[0,-9]}).addTo(stopLayer);
   depData={st};S.dest={lat:st.lat,lon:st.lon,name:st.name};store.set('dest',S.dest);if(dMk){dMk.remove();dMk=null}showDest();S.prev=null;routePreview();
   ul.innerHTML='<li class="hd">Načítám odjezdy: '+esc(st.name)+'…</li>';showBoard();
   if(S.here)getRoute(S.here.slice(),[st.lat,st.lon]).then(r=>{if(depData&&depData.st===st){depData.route=r;renderBoard();boardBoosts()}})}
@@ -2141,7 +2141,7 @@ function listClick(e){const P=curP();if(!P)return;const g2=e.target.closest('[da
   if(P.sel&&P.sel.k===cKey(x)&&P.sel.v===v&&!P.sel.auto){P.sel=null;clearItMap()}else{P.sel={k:cKey(x),v};showSel(P)}
   renderConns(P);if(P.sel){const el=ulOf(P).querySelector('li.cn.sel');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 $('conns').addEventListener('click',listClick);$('fast').addEventListener('click',listClick);
-setInterval(()=>{if($('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps){renderBoard();boardBoosts()}else if(NEAR){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
+setInterval(()=>{if(document.hidden||$('home').classList.contains('hidden'))return;if(S.mode==='spojeni'){renderConns();connBoosts()}else if(S.mode==='spoj'){if(S.fast)renderConns(S.fast);else if(depData&&depData.deps){renderBoard();boardBoosts()}else if(NEAR&&!tapHold){renderNear();if(Date.now()-NEAR.t>90000)nearNow(true)}}},5000);
 
 /* ================= NEJRYCHLEJI KAM? (karta Mapa): cíl → spojení z místa, kde stojím ================= */
 function closeFast(){S.fast=null;S.assign=null;$('q').placeholder='Nejrychleji kam?';clearItMap();$('fast').classList.add('hidden');$('fast').innerHTML='';if(dMk){dMk.remove();dMk=null}
@@ -2198,13 +2198,13 @@ function voiceIn(){if(!SR)return;try{const r=new SR();r.lang='cs-CZ';r.interimRe
 /* teď kolem mě: odjezdy ze zastávek v okolí po otevření, bez klepání */
 let NEAR=null;
 async function nearNow(force){
-  const ul=$('deps');if(S.mode!=='spoj'||S.fast||depData)return;if(!S.here){mapHintPlain();return}
+  const ul=$('deps');if(S.mode!=='spoj'||S.fast||depData)return;if(tapHold){if(!force)return;clearStops()}if(!S.here){mapHintPlain();return}
   if(pvLine){pvLine.remove();pvLine=null}if(dMk){dMk.remove();dMk=null}
   const c=store.get('nearCache',null),fresh=c&&Date.now()-c.t<180000&&hav(c.at,S.here)<150;
   if(!NEAR&&fresh){NEAR={at:c.at,stops:c.stops,deps:c.deps,routes:{},t:c.t,cached:true};renderNear()}
   else if(!NEAR){ul.classList.remove('hidden');ul.innerHTML='<li class="hd">Hledám odjezdy kolem vás…</li>'}
   if(NEAR&&!force&&!NEAR.cached&&Date.now()-NEAR.t<60000&&hav(NEAR.at,S.here)<80){renderNear();return}
-  try{const all=await apiStopsNear(S.here[0],S.here[1],600),groups=[];
+  try{const all=await apiStopsNear(S.here[0],S.here[1],DEMO?900:600),groups=[]; // ukázková výchozí poloha je 650 m od nejbližší ukázkové zastávky
     for(const s0 of all){const k=stopKey(s0.name);if(groups.some(g=>g.k===k&&hav([g.lat,g.lon],[s0.lat,s0.lon])<250))continue;groups.push({...s0,k})}
     const stops=groups.slice(0,3);if(!stops.length){NEAR=null;mapHintPlain('V okolí 600 m není zastávka.');return}
     const lists=await Promise.all(stops.map(st=>apiBoard(st,25).catch(()=>[])));let deps=[];
@@ -2218,7 +2218,7 @@ async function nearNow(force){
 function nearDist(i){const st=NEAR.stops[i],r=NEAR.routes[st.id];return r?remain(r,S.here,[st.lat,st.lon]).rem:hav(S.here,[st.lat,st.lon])*1.3}
 function nearRows(){const now=Date.now(),res=num('res2',1)*60;
   return NEAR.deps.filter(d=>d.ms>now-30000).map((d,i)=>({d,i:NEAR.deps.indexOf(d),k:classify(nearDist(d.si),(d.ms-now)/1000-res)}))}
-function renderNear(){const ul=$('deps');if(!NEAR||S.mode!=='spoj'||S.fast||depData)return;ul.classList.remove('hidden');$('destTxt').textContent='Teď kolem mě';$('saveFav').classList.add('hidden');
+function renderNear(){const ul=$('deps');if(!NEAR||S.mode!=='spoj'||S.fast||depData||tapHold)return;ul.classList.remove('hidden');$('destTxt').textContent='Teď kolem mě';$('saveFav').classList.add('hidden');
   const rows=nearRows(),ok=rows.filter(r=>r.k.c<5),now=Date.now();
   let h=ok.length?heroHtml({lbl:'Nejbližší odjezd',veh:vlocB(ok[0].d,'n'+ok[0].i),line:ok[0].d.line,mode:ok[0].d.mode,dep:ok[0].d.ms,delay:ok[0].d.delay,k:ok[0].k,tno:ok[0].d.tno,track:ok[0].d.track,from:shortN(ok[0].d.stopName||NEAR.stops[ok[0].d.si].name),head:ok[0].d.head,go:'n'+ok[0].i}):'';
   h+='<li class="hd"><span style="flex:1">Teď kolem mě'+(NEAR.cached?' · načítám aktuální…':'')+'</span><button data-act="nearre">Obnovit</button></li>';
@@ -2252,7 +2252,7 @@ async function locVeh(d,stop){if(!stop)return;focStop();focMsg('Hledám spoj '+d
   const mk=L.marker(P.p,{icon:vehIcon(v,true),interactive:true,keyboard:false,bubblingMouseEvents:false,zIndexOffset:2000}).addTo(smap);
   const rot=b=>{const el=mk.getElement&&mk.getElement(),a=el&&el.querySelector('.va');if(a)a.style.transform='rotate('+b.toFixed(0)+'deg)'};rot(P.b);
   let gT=gAt;
-  FOC={mk,v,t:setInterval(async()=>{
+  FOC={mk,v,t:setInterval(async()=>{if(document.hidden)return;
     if(Date.now()-gT>15000){gT=Date.now();const N=await gFind();if(N){G=N;gOk=gAt=gT}else if(G&&Date.now()-gOk>90000)G=null;if(!FOC||FOC.v!==v)return}
     const Q=VT.pos(v,Date.now(),G,gAt);if(!Q)return focStop();if(!!Q.gps!==v.gps){v.gps=!!Q.gps;mk.setIcon(vehIcon(v,true))}mk.setLatLng(Q.p);rot(Q.b);if(VH.pop&&VH.popId===v.id)VH.pop.setLatLng(Q.p)},250)};
   mk.on('click',e=>{L.DomEvent.stop(e);VH.open(v,mk)});
@@ -2581,7 +2581,7 @@ const VH=vehLayer(smap);if(DEMO)window.__dbg={GPS,VT,VH};addVehBtn(smap);addMeBt
 // polohy vozidel překreslovat 4× za sekundu (plynulý pohyb); na pozadí nic
 setInterval(()=>{if(document.hidden)return;const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
   if(home)VH.draw();if(run&&VRM)VRM.draw()},250);
-setInterval(()=>{const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden');
+setInterval(()=>{if(document.hidden)return;const home=!$('home').classList.contains('hidden'),run=!$('run').classList.contains('hidden'); // na pozadí se mapa nekreslí – nestahovat pro ni data
   if(home&&Date.now()-VH.last>30000)VH.fetch();
   if(run&&VRM&&Date.now()-VRM.last>30000)VRM.fetch()},1000);
 
@@ -2750,15 +2750,18 @@ function goHome(){if(!$('run').classList.contains('hidden')&&!confirm('Ukončit 
   store.set('mode','spoj');const q=DEMO?'?demo=1':'';location.replace(location.pathname.replace(/index\.html$/,'')+q)}
 $('homeT').addEventListener('click',goHome);$('homeT').addEventListener('keydown',e=>{if(e.key==='Enter')goHome()});
 /* ================= AKTUALIZACE NAINSTALOVANÉ APLIKACE ================= */
-const APP_VER='48';$('verNo').textContent=APP_VER;
+const APP_VER='49';$('verNo').textContent=APP_VER;
 const hadCtl='serviceWorker' in navigator&&!!navigator.serviceWorker.controller;let updPending=false,hidAt=0;
 const running=()=>!$('run').classList.contains('hidden');
-function applyUpd(){if(running()){updPending=true;window.__updP=true;return}location.reload()}
+function applyUpd(){if(running()){updPending=true;window.__updP=true;return}try{sessionStorage.setItem('stihnu.updAt',String(Date.now()))}catch(e){}location.reload()}
+const updJust=()=>{try{return Date.now()-(+sessionStorage.getItem('stihnu.updAt')||0)<10*60e3}catch(e){return false}};
 async function checkUpd(manual){
   if(manual)$('updMsg').textContent='– kontroluji…';
   let nv=null;try{const t=await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text();nv=(t.match(/stihnu(?:-game)?-v(\d+)/)||[])[1]}catch(e){}
   if(!nv){if(manual)$('updMsg').textContent='– nelze ověřit (offline?)';return}
   if(+nv<=+APP_VER){if(manual)$('updMsg').textContent='– máte nejnovější verzi';return}
+  // pojistka proti smyčce: po nedávném pokusu o aktualizaci, který novou verzi nenačetl (nesoulad čísla v sw.js a v aplikaci), už samy neobnovujeme
+  if(!manual&&updJust())return;
   if(manual)$('updMsg').textContent='– stahuji verzi '+nv+'…';
   const r=await swReg();if(r){try{await r.update()}catch(e){}
     setTimeout(()=>{if(!updPending)applyUpd()},4000)} // pojistka, kdyby nepřišel controllerchange

@@ -10,7 +10,7 @@ interface KV {
   list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
-interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string;
+interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string; GEO_DEBUG?: string;
   ADMIN_TOKEN?: string; ADMIN_HASH?: string; READ_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
@@ -99,14 +99,19 @@ async function feedback(req: Request, env: Env, m: string): Promise<Response> {
 // ---- GPS polohy vozidel PID (Golemio, Operátor ICT) ----
 // Jedno volání Golemio za ~20 s na datové centrum; všichni uživatelé dostávají kopii z mezipaměti (podmínky: zákaz vytěžování).
 type GV = { t: string; l: string; y: string; a: number; o: number; b: number | null; d: number | null; s: string | null };
-let mem: { at: number; v: GV[] } | null = null;
-async function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
-  if (!env.GOLEMIO_TOKEN) return null;
-  if (mem && Date.now() - mem.at < 20000) return mem.v;
+const STALE = 90000;
+let mem: { at: number; v: GV[] } | null = null, gpsBusy: Promise<GV[] | null> | null = null;
+// souběžné dotazy v jednom isolatu sdílejí jediné stažení (jinak po vypršení mezipaměti každý z nich volal Golemio zvlášť)
+function gpsAll(env: Env, ctx: any): Promise<GV[] | null> {
+  if (!env.GOLEMIO_TOKEN) return Promise.resolve(null);
+  if (mem && Date.now() - mem.at < 20000) return Promise.resolve(mem.v);
+  return gpsBusy ??= gpsLoad(env, ctx).finally(() => { gpsBusy = null });
+}
+async function gpsLoad(env: Env, ctx: any): Promise<GV[] | null> {
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/gps-v1");
   if (cache) { const c = await cache.match(ck); if (c) { const j = await c.json() as any; if (Date.now() - j.at < 25000) { mem = j; return j.v } } }
   const r = await fetch("https://api.golemio.cz/v2/public/vehiclepositions", { headers: { "X-Access-Token": env.GOLEMIO_TOKEN, "accept-encoding": "gzip" } });
-  if (!r.ok) { console.error("golemio", r.status, (await r.text()).slice(0, 200)); return mem?.v ?? null }
+  if (!r.ok) { console.error("golemio", r.status, (await r.text()).slice(0, 200)); return mem && Date.now() - mem.at < STALE ? mem.v : null } // při výpadku jen krátce stará data, pak 502
   const j: any = await r.json(), v: GV[] = [];
   for (const f of j.features ?? []) {
     const g = f.geometry, p = f.properties ?? {};
@@ -129,7 +134,7 @@ async function gps(req: Request, env: Env, ctx: any): Promise<Response> {
   if (trip) v = all.filter(x => x.t === trip);
   else if (bb.length === 4 && bb.every(Number.isFinite)) { const [n, w, s, e] = bb; v = all.filter(x => x.a <= n && x.a >= s && x.o >= w && x.o <= e).slice(0, 1500) }
   else return json({ error: "Chybí oblast (bb) nebo spoj (trip)." }, 400);
-  return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
+  return new Response(JSON.stringify({ at: mem?.at ?? Date.now(), age: mem ? Math.max(0, Date.now() - mem.at) : 0, src: "PID / Golemio (Operátor ICT)", v }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=10" } });
 }
 
 // ---- vyhledávání míst: Photon + Nominatim (OpenStreetMap), sloučené, s mezipamětí ----
@@ -163,9 +168,10 @@ async function nominatim(q: string, lat?: number, lon?: number): Promise<GH[]> {
 async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   if (await limited(env.RL_GEO, req, "geo")) return json({ error: "Příliš mnoho hledání, zkuste to za chvíli." }, 429);
   const u = new URL(req.url), q = (u.searchParams.get("q") ?? "").trim().slice(0, 120);
-  const lat = u.searchParams.has("lat") ? +(+u.searchParams.get("lat")!).toFixed(2) : undefined, lon = u.searchParams.has("lon") ? +(+u.searchParams.get("lon")!).toFixed(2) : undefined;
+  const num = (k: string, max: number) => { const s = u.searchParams.get(k), n = s === null || s.trim() === "" ? NaN : Number(s); return Number.isFinite(n) && Math.abs(n) <= max ? +n.toFixed(2) : undefined };
+  let lat = num("lat", 90), lon = num("lon", 180); if (lat === undefined || lon === undefined) lat = lon = undefined; // neplatná poloha se ignoruje (dřív šlo NaN do dotazů na Photon/Nominatim i do řazení)
   if (q.length < 2) return json([]);
-  const dbg = u.searchParams.has("dbg"); DBG.length = 0;
+  const dbg = env.GEO_DEBUG === "1" && u.searchParams.has("dbg"); DBG.length = 0; // ladicí výpis jen při výslovném zapnutí (proměnná GEO_DEBUG), ne veřejně
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
   if (cache && !dbg) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
   const words = q.split(/\s+/).filter(Boolean), sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -221,7 +227,7 @@ async function api(req: Request, env: Env, path: string, ctx?: any): Promise<Res
   }
   if (path === "/api/board" && m === "GET") {
     if (await limited(env.RL_BOARD, req, "board")) return json({ error: "Příliš mnoho požadavků." }, 429);
-    const d = Number(new URL(req.url).searchParams.get("days")), days = [7, 30, 0].includes(d) ? d : 7;
+    const dq = new URL(req.url).searchParams.get("days"), d = dq === null || dq.trim() === "" ? 7 : Number(dq), days = [7, 30, 0].includes(d) ? d : 7;
     let me: string | null = null;
     if (req.headers.get("authorization")) { try { me = (await auth(s, req.headers.get("authorization"))).uid } catch { /* anonymně */ } }
     return json(await board(s, days, me));
