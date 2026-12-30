@@ -10,7 +10,7 @@ interface KV {
   list(opts: { prefix?: string; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 interface RL { limit(o: { key: string }): Promise<{ success: boolean }> }
-interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string;
+interface Env { ZEBRICEK: KV; ASSETS: { fetch(r: Request): Promise<Response> }; RL_REG?: RL; RL_RUNS?: RL; RL_BOARD?: RL; RL_FB?: RL; RL_ADM?: RL; RL_GPS?: RL; RL_GEO?: RL; GOLEMIO_TOKEN?: string; GEO_DEBUG?: string;
   ADMIN_TOKEN?: string; ADMIN_HASH?: string; READ_HASH?: string }
 
 // Úložiště KV v podobě, kterou čeká jádro (dříve Netlify Blobs)
@@ -166,7 +166,7 @@ async function geo(req: Request, env: Env, ctx: any): Promise<Response> {
   const num = (k: string, max: number) => { const s = u.searchParams.get(k), n = s === null || s.trim() === "" ? NaN : Number(s); return Number.isFinite(n) && Math.abs(n) <= max ? +n.toFixed(2) : undefined };
   let lat = num("lat", 90), lon = num("lon", 180); if (lat === undefined || lon === undefined) lat = lon = undefined; // neplatná poloha se ignoruje (dřív šlo NaN do dotazů na Photon/Nominatim i do řazení)
   if (q.length < 2) return json([]);
-  const dbg = u.searchParams.has("dbg"); DBG.length = 0;
+  const dbg = env.GEO_DEBUG === "1" && u.searchParams.has("dbg"); DBG.length = 0; // ladicí výpis jen při výslovném zapnutí (proměnná GEO_DEBUG), ne veřejně
   const cache = (globalThis as any).caches?.default, ck = new Request("https://stihnuto.app/__cache/geo-v1?" + new URLSearchParams({ q: nrm(q), lat: String(lat ?? ""), lon: String(lon ?? "") }));
   if (cache && !dbg) { const c = await cache.match(ck); if (c) return new Response(c.body, { headers: { "content-type": "application/json; charset=utf-8", "x-cache": "hit" } }) }
   const words = q.split(/\s+/).filter(Boolean), sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
